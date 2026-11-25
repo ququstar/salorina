@@ -150,13 +150,19 @@ function registerController(id: symbol, controller: { primary: boolean; toggle: 
  *  DEEPGRAM_API_KEY) is the route's ONLY 503 — the raw message is
  *  dev-speak, so the error becomes the short client-authored line
  *  (zero-keys wave, owner 2026-09-25). */
+/** Local bridge endpoint (2026-11-19). The token route echoes `url` when
+ *  LH_DICTATION_WS is set server-side; absent, this stays null and every
+ *  run takes the original Deepgram path untouched. */
+let localDictationUrl: string | null = null;
+
 async function mintFreshToken(): Promise<string> {
 	const res = await fetch("/api/stt/token");
-	const data = (await res.json()) as { token?: string; message?: string };
+	const data = (await res.json()) as { token?: string; message?: string; url?: string };
 	if (!res.ok || !data.token) {
 		if (res.status === 503) throw new Error(DICTATION_KEYLESS);
 		throw new Error(data.message ?? `token route ${res.status}`);
 	}
+	localDictationUrl = data.url ?? null;
 	return data.token;
 }
 
@@ -471,7 +477,13 @@ export function useDictation({ append, destination = "primary", disabled = false
 			// Minted JWTs authenticate via the "bearer" subprotocol — ["token",
 			// jwt] is rejected at the handshake (verified live; "token" is for
 			// raw API keys only, as in the owner's pi dictate extension).
-			const ws = new WebSocket(deepgramListenUrl(language), ["bearer", token]);
+			// A local bridge (LH_DICTATION_WS) keeps the same subprotocol shape
+			// but ignores the token; language still rides the query string.
+			const base = localDictationUrl;
+			const endpoint = base
+				? `${base}${base.includes("?") ? "&" : "?"}language=${encodeURIComponent(language)}`
+				: deepgramListenUrl(language);
+			const ws = new WebSocket(endpoint, ["bearer", token]);
 			wsRef.current = ws;
 
 			ws.addEventListener("open", () => {

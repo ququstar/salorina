@@ -15,7 +15,20 @@
  */
 import { keyValue } from "@/src/server";
 
+/**
+ * Local bridge (2026-11-19): LH_DICTATION_WS, when set, points at a
+ * speech-to-text service on this machine that speaks Deepgram's shape.
+ * We then skip the grant entirely — no cloud key needed, no audio leaves
+ * the box. `url` is echoed to the renderer, which prefers it over the
+ * hard-coded Deepgram endpoint. Unset the variable and everything falls
+ * back to the original cloud path, unchanged.
+ */
 export async function GET() {
+	const localWs = process.env.LH_DICTATION_WS?.trim();
+	if (localWs) {
+		return Response.json({ token: "local", url: localWs });
+	}
+
 	const key = keyValue("DEEPGRAM_API_KEY");
 	if (!key) {
 		return Response.json(

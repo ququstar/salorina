@@ -52,6 +52,14 @@ const nextConfig: NextConfig = {
 	outputFileTracingExcludes: {
 		"*": [
 			"**/data/**/*",
+			// Local fork (2026-11-19): the suffix form above does NOT reach the
+			// repo-root data/ under Turbopack's native tracer — data/prompts/
+			// system-prompt.md kept landing in .next/standalone and tripped
+			// build-server's leak guard. These are anchored to the repo root
+			// only; do NOT widen them to bare dir globs (see the strips-packages
+			// note above).
+			"data/**/*",
+			"./data/**/*",
 			"auth.json",
 			"chatgpt-credentials.json*",
 			"github-copilot-credentials.json*",
