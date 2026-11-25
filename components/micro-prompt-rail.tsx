@@ -197,7 +197,7 @@ export function MicroPromptRail({
 		<div
 			data-testid="micro-prompt-rail"
 			data-course-type={courseType}
-			className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-1.5 font-ui text-xs text-muted-foreground"
+			className="lh-card-enter mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-1.5 font-ui text-xs text-muted-foreground"
 		>
 			{items.map((item) => (
 				<button

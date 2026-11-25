@@ -186,7 +186,18 @@ export function ReviewDock({
 		<div ref={rootRef} data-testid="review-dock" data-call={callId}>
 			{!expanded && bar}
 			<div hidden={!expanded}>
-				<div data-dock-scroll-area="" className="max-h-[var(--dock-max-h,42vh)] overflow-y-auto px-4 pt-3 pb-2">
+				{/* 1px hairline deck progress rail */}
+				<div className="h-px w-full bg-border/40" aria-hidden>
+					<div
+						className="h-full bg-foreground/45 transition-[width] duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+						style={{ width: `${Math.round(((index + (revealed ? 0.5 : 0)) / total) * 100)}%` }}
+					/>
+				</div>
+				<div
+					key={card.id}
+					data-dock-scroll-area=""
+					className="lh-panel-enter max-h-[var(--dock-max-h,42vh)] overflow-y-auto px-4 pt-3 pb-2"
+				>
 					<div className="mb-1.5 flex items-center justify-between gap-2">
 						<span className="lh-label-zh-auto text-xs font-medium uppercase tracking-wide text-muted-foreground">
 							{t("review.title")} · {input.title}
@@ -367,7 +378,7 @@ export function ReviewSummaryCard({ submission }: { submission: ReviewDeckSubmis
 								/>
 							</button>
 							{expanded && (
-								<div className="mt-1.5 pl-3.5 text-xs text-muted-foreground">
+								<div className="lh-card-enter mt-1.5 pl-3.5 text-xs text-muted-foreground">
 									<div className="text-foreground/80">{item.back}</div>
 									{item.mistakeHint && (
 										<div className="mt-1">

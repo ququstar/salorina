@@ -166,7 +166,7 @@ export function FeynmanDock({
 					{input.keyPoints.length > 0 && (
 						<div className="mt-2.5 border-t border-border/50 pt-2" data-testid="feynman-keypoints">
 							{keyPointsUnlocked ? (
-								<div>
+								<div className="lh-card-enter">
 									<div className="mb-1 text-xs font-medium text-muted-foreground">
 										{t("feynman.keyPointsTitle")}
 									</div>

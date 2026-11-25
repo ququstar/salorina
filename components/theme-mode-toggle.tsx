@@ -54,6 +54,13 @@ export function ThemeModeToggle() {
 
 		const prevDelta = delta;
 		const nextAppearance = { ...(delta ?? {}), theme: candidate.id };
+		// Briefly enable color cross-fade on major surfaces (cleared after 220ms).
+		if (typeof document !== "undefined") {
+			document.documentElement.dataset.themeTransitioning = "1";
+			window.setTimeout(() => {
+				delete document.documentElement.dataset.themeTransitioning;
+			}, 220);
+		}
 		onAppearanceChange(nextAppearance);
 		try {
 			const res = await fetch("/api/settings/appearance", {
@@ -81,9 +88,13 @@ export function ThemeModeToggle() {
 				data-testid="theme-mode-toggle"
 				aria-label={label}
 				onClick={() => void toggleMode()}
-				className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+				className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
 			>
-				{resolvedMode === "dark" ? <SunIcon className="size-3.5" /> : <MoonIcon className="size-3.5" />}
+				{resolvedMode === "dark" ? (
+					<SunIcon key="sun" className="lh-icon-swap size-3.5" />
+				) : (
+					<MoonIcon key="moon" className="lh-icon-swap size-3.5" />
+				)}
 			</button>
 		</Hint>
 	);

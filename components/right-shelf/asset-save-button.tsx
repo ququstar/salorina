@@ -95,7 +95,11 @@ export function AssetSaveButton({ payload }: { payload: AssetDragPayload }) {
 				status === "failed" ? "text-error" : "text-muted-foreground"
 			}`}
 		>
-			{status === "saved" ? <BookmarkCheckIcon className="size-3.5" /> : <BookmarkIcon className="size-3.5" />}
+			{status === "saved" ? (
+				<BookmarkCheckIcon key="saved" className="lh-icon-swap size-3.5" />
+			) : (
+				<BookmarkIcon key="save" className="size-3.5" />
+			)}
 		</button>
 	);
 }

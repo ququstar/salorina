@@ -285,11 +285,14 @@ export function CourseTree({
 				return (
 					<div key={course.id} data-testid={`course-group-${course.id}`} className="relative">
 						{index === 0 && !creatingCourse && <SidebarFolderRule depth={0} edge="top" />}
-						{contentsShown && (
+						{sections.length > 0 && (
 							<div
 								aria-hidden="true"
 								data-testid={`course-folder-thread-${course.id}`}
-								className="pointer-events-none absolute top-[23px] bottom-0 w-px bg-border/50"
+								className={cn(
+									"pointer-events-none absolute top-[23px] bottom-0 w-px bg-border/50 transition-opacity duration-150",
+									contentsShown ? "opacity-100" : "opacity-0",
+								)}
 								style={{ left: sidebarRail(0) }}
 							/>
 						)}
@@ -300,7 +303,7 @@ export function CourseTree({
 							>
 								<ChevronRightIcon
 									aria-hidden="true"
-									className={cn("size-3.5 shrink-0 text-muted-foreground/70", expanded && "rotate-90")}
+									className={cn("size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-150 ease-[cubic-bezier(0.2,0.8,0.2,1)]", expanded && "rotate-90")}
 								/>
 								<Icon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
 								<input
@@ -334,14 +337,14 @@ export function CourseTree({
 									setCtxCourseId(course.id);
 								}}
 								className={cn(
-									"flex w-full cursor-pointer items-center gap-1 pr-3 text-left hover:bg-accent",
+									"flex w-full cursor-pointer items-center gap-1 pr-3 text-left transition-colors duration-150 hover:bg-accent",
 									compact ? SIDEBAR_COMPACT_ROW : "py-1.5",
 								)}
 								style={{ paddingLeft: sidebarFolderBox(0).paddingLeft }}
 							>
 								<ChevronRightIcon
 									aria-hidden="true"
-									className={cn("size-3.5 shrink-0 text-muted-foreground/70", expanded && "rotate-90")}
+									className={cn("size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-150 ease-[cubic-bezier(0.2,0.8,0.2,1)]", expanded && "rotate-90")}
 								/>
 								<Icon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
 								<span className={cn("min-w-0 flex-1 truncate text-foreground", sidebarNameFont(compact))}>
@@ -349,7 +352,18 @@ export function CourseTree({
 								</span>
 							</button>
 						)}
-						{expanded && sections.map((chat) => renderSession(chat, 1))}
+						{sections.length > 0 && (
+							<div
+								className={cn(
+									"grid transition-[grid-template-rows,opacity] duration-180 ease-[cubic-bezier(0.2,0.8,0.2,1)]",
+									expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+								)}
+							>
+								<div className="min-h-0 overflow-hidden">
+									{sections.map((chat) => renderSession(chat, 1))}
+								</div>
+							</div>
+						)}
 						<SidebarFolderRule depth={0} edge="bottom" />
 					</div>
 				);
@@ -365,33 +379,43 @@ export function CourseTree({
 				return (
 					<div data-testid="course-group-other-preset" className="relative">
 						<SidebarFolderRule depth={0} edge="top" />
-						{expanded && (
-							<div
-								aria-hidden="true"
-								className="pointer-events-none absolute top-[23px] bottom-0 w-px bg-border/50"
-								style={{ left: sidebarRail(0) }}
-							/>
-						)}
+						<div
+							aria-hidden="true"
+							className={cn(
+								"pointer-events-none absolute top-[23px] bottom-0 w-px bg-border/50 transition-opacity duration-150",
+								expanded ? "opacity-100" : "opacity-0",
+							)}
+							style={{ left: sidebarRail(0) }}
+						/>
 						<button
 							type="button"
 							aria-expanded={expanded}
 							onClick={() => toggleGroup("other-preset", true)}
 							className={cn(
-								"flex w-full cursor-pointer items-center gap-1 pr-3 text-left text-muted-foreground hover:bg-accent hover:text-foreground",
+								"flex w-full cursor-pointer items-center gap-1 pr-3 text-left text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground",
 								compact ? SIDEBAR_COMPACT_ROW : "py-1.5",
 							)}
 							style={{ paddingLeft: sidebarFolderBox(0).paddingLeft }}
 						>
 							<ChevronRightIcon
 								aria-hidden="true"
-								className={cn("size-3.5 shrink-0 text-muted-foreground/70", expanded && "rotate-90")}
+								className={cn("size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-150 ease-[cubic-bezier(0.2,0.8,0.2,1)]", expanded && "rotate-90")}
 							/>
 							<Icon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
 							<span className={cn("min-w-0 flex-1 truncate", sidebarNameFont(compact))}>
 								{t("nav.otherCourseTypes")}
 							</span>
 						</button>
-						{expanded && model.otherPreset.map((chat) => renderSession(chat, 1))}
+						<div
+							className={cn(
+								"grid transition-[grid-template-rows,opacity] duration-180 ease-[cubic-bezier(0.2,0.8,0.2,1)]",
+								expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+							)}
+						>
+							<div className="min-h-0 overflow-hidden">
+								{model.otherPreset.map((chat) => renderSession(chat, 1))}
+							</div>
+						</div>
 						<SidebarFolderRule depth={0} edge="bottom" />
 					</div>
 				);
