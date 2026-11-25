@@ -767,6 +767,12 @@ export async function handleChatInput(
 						// The registry drop's signal (2026-09-20): no live engine
 						// = no research tool in the teacher's registry.
 						searchAvailable,
+						// The section's class kind (salt fork, contract 7): a
+						// feynman lesson must not be handed quizzes, an organize
+						// lesson must not be interrupted by one. Absent reads as
+						// teach — the full native registry — so old records and
+						// every test fixture keep today's toolset unchanged.
+						courseType: record?.courseType,
 					},
 					agentOpts,
 				)

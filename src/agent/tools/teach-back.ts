@@ -29,10 +29,10 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { invalidInputResult, questionResult } from "../tool-execute.ts";
 
 const keyPointStatus = Type.Union(
-	[Type.Literal("pending"), Type.Literal("covered"), Type.Literal("missed")],
+	[Type.Literal("pending"), Type.Literal("covered"), Type.Literal("missed"), Type.Literal("confused")],
 	{
 		description:
-			"pending = not addressed yet; covered = the learner said this in his own words; missed = he skipped or got it wrong.",
+			"pending = not addressed yet; covered = the learner said this in his own words; missed = he skipped or got it wrong; confused = he tried but the explanation broke down somewhere (pair it with `note`).",
 	},
 );
 
@@ -41,6 +41,12 @@ const keyPointSchema = Type.Object({
 		description: "One thing the learner should be able to say in his own words. Short, concrete, no jargon.",
 	}),
 	status: Type.Optional(keyPointStatus),
+	note: Type.Optional(
+		Type.String({
+			description:
+				"Only with status `confused`: one sentence naming where his explanation broke (e.g. `分不清行优先和列优先`). The dock shows it verbatim.",
+		}),
+	),
 });
 
 export const teachBackInputSchema = Type.Object({

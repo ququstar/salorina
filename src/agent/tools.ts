@@ -13,10 +13,12 @@ import {
 	quizInputProblems,
 } from "../core/question-core.ts";
 import { filterEnabledTools, type EnabledTools } from "../core/pending.ts";
+import type { CourseType } from "../core/courses.ts";
 import type { JobRecord } from "../core/contracts.ts";
 import type { JobStore } from "../core/ports.ts";
 import { jobTools, type DemoInput, type PdfInput, type ResearchInput, type VisualInput } from "./tools/jobs.ts";
 import { teachBackTool } from "./tools/teach-back.ts";
+import { reviewDeckTool } from "./tools/review-deck.ts";
 import { planTools, type PlanToolContext } from "./tools/plan.ts";
 import { probeDoneTool, type ProbeDoneContext } from "./tools/probe.ts";
 import { proberGraphTools } from "./tools/graph.ts";
@@ -400,6 +402,11 @@ export interface TeacherToolContext extends PlanToolContext {
 	spawn: (job: JobRecord, input: ResearchInput | DemoInput | VisualInput | PdfInput) => void;
 	/** Retained search-status seam; research dispatch is available keylessly. */
 	searchAvailable?: () => boolean;
+	/** The section's class kind (salt fork, contract 7). Drives the per-course
+	 *  tool trim: a feynman lesson must not be handed the quizzing tools, an
+	 *  organize lesson must not interrupt with quizzes. Absent reads as teach
+	 *  (the full native set) — old records and tests see today's registry. */
+	courseType?: CourseType;
 }
 
 /**
@@ -431,6 +438,37 @@ function withoutMechanics(enabled?: EnabledTools): EnabledTools | undefined {
 	return rest;
 }
 
+/** The per-course tool trim (salt fork, contract 7). Each class kind keeps
+ *  the moves it needs and loses the ones that would fight its rhythm:
+ *    feynman   — no quizzing: the student holds the mic; a quiz pulls it back.
+ *    organize  — no quiz: interrupting an outline with a test breaks the task
+ *                in front of him.
+ *    review    — no probe (nothing to assess up front); review_deck carries it.
+ *    hands-on  — no probe: he is building, not being measured.
+ *  review_deck itself only survives in review lessons — it is that lesson's
+ *  opening move, not a general tool.
+ *  teach (and absent) keeps the full native set, so old records and the test
+ *  fixtures see exactly today's registry. */
+const COURSE_TRIM: Partial<Record<CourseType, readonly string[]>> = {
+	feynman: ["quiz", "explain"],
+	organize: ["quiz"],
+	review: ["probe"],
+	"hands-on": ["probe"],
+};
+
+export function trimForCourseType(
+	tools: Record<string, AgentTool<any>>,
+	courseType?: CourseType,
+): Record<string, AgentTool<any>> {
+	const drop = courseType ? COURSE_TRIM[courseType] : undefined;
+	const reviewDeckOut = courseType !== undefined && courseType !== "review";
+	if ((!drop || drop.length === 0) && !reviewDeckOut) return tools;
+	const out: Record<string, AgentTool<any>> = { ...tools };
+	for (const name of drop ?? []) delete out[name];
+	if (reviewDeckOut) delete out.review_deck;
+	return out;
+}
+
 export function createTeacherTools(
 	ctx: TeacherToolContext,
 	enabled?: EnabledTools,
@@ -443,30 +481,34 @@ export function createTeacherTools(
 	// two differently-typed literals collapses into an unusable union type.
 	const quizzing: Record<string, AgentTool<any>> =
 		mechanics === "free" ? { explain: teachExplainToolFor(ctx) } : { quiz: teachQuizToolFor(ctx) };
+	// Per-course trim (salt fork, contract 7): the class kind decides which
+	// teaching moves are even on the table. Applied BEFORE the settings
+	// filter, so a user toggle and a course trim compose instead of fighting:
+	// trim says "this lesson does not want quizzes", the toggle says "the
+	// user does not want research" — either one drops the tool.
+	const registry: Record<string, AgentTool<any>> = {
+		...quizzing,
+		// teach_back (contract 4) and review_deck (contract 7): the two
+		// handover tools. review_deck only survives in review lessons.
+		teach_back: teachBackTool,
+		review_deck: reviewDeckTool,
+		ask_user_question: askUserQuestionTool,
+		// The learner-filesystem set is always-on (user-decided 2026-09,
+		// sources v1): the teacher locates and reads learner-referenced
+		// files on its own terms — nothing auto-injects. Read-only by
+		// construction (fs-shared.ts).
+		read: readTool,
+		ls: lsTool,
+		find: findTool,
+		grep: grepTool,
+		// The learner-image display twin of read (issue #363): teacher
+		// only, always on — it shows the learner their own file.
+		show_image: createShowImageTool(ctx),
+		...planTools(ctx),
+		...jobTools({ chatId: ctx.chatId, jobStore: ctx.jobStore, spawn: ctx.spawn, searchAvailable: ctx.searchAvailable }),
+	};
 	// healToolRecord — same standard as the prober's registry (above).
 	return healToolRecord(
-		filterEnabledTools(
-			{
-			...quizzing,
-			ask_user_question: askUserQuestionTool,
-			// teach_back (salt fork, contract 4): the retell handover. A teaching
-			// tool, not a phase — it ends the turn and lets the dock open.
-			teach_back: teachBackTool,
-			// The learner-filesystem set is always-on (user-decided 2026-09,
-			// sources v1): the teacher locates and reads learner-referenced
-			// files on its own terms — nothing auto-injects. Read-only by
-			// construction (fs-shared.ts).
-			read: readTool,
-			ls: lsTool,
-			find: findTool,
-			grep: grepTool,
-			// The learner-image display twin of read (issue #363): teacher
-			// only, always on — it shows the learner their own file.
-			show_image: createShowImageTool(ctx),
-			...planTools(ctx),
-			...jobTools({ chatId: ctx.chatId, jobStore: ctx.jobStore, spawn: ctx.spawn, searchAvailable: ctx.searchAvailable }),
-		},
-		withoutMechanics(enabled),
-		),
+		filterEnabledTools(trimForCourseType(registry, ctx.courseType), withoutMechanics(enabled)),
 	);
 }
