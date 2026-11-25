@@ -25,13 +25,14 @@ function normalizeKeyPoints(raw: unknown): FeynmanKeyPoint[] {
 	for (let i = 0; i < raw.length; i++) {
 		const item = raw[i];
 		if (!item || typeof item !== "object") continue;
-		const rec = item as { label?: unknown; status?: unknown };
+		const rec = item as { label?: unknown; status?: unknown; note?: unknown };
 		if (typeof rec.label !== "string" || !rec.label.trim()) continue;
 		const status =
-			rec.status === "covered" || rec.status === "missed" || rec.status === "pending"
+			rec.status === "covered" || rec.status === "missed" || rec.status === "confused" || rec.status === "pending"
 				? rec.status
 				: "pending";
-		out.push({ id: `${i}:${rec.label}`, label: rec.label.trim(), status });
+		const note = typeof rec.note === "string" && rec.note.trim() ? rec.note.trim() : undefined;
+		out.push({ id: `${i}:${rec.label}`, label: rec.label.trim(), status, ...(note ? { note } : {}) });
 	}
 	return out;
 }

@@ -14,7 +14,8 @@ import { useLocale } from "@/lib/i18n/locale-context";
 export interface FeynmanKeyPoint {
 	id: string;
 	label: string;
-	status: "pending" | "covered" | "missed";
+	status: "pending" | "covered" | "missed" | "confused";
+	note?: string;
 }
 
 export interface FeynmanDockInput {
@@ -26,6 +27,7 @@ export interface FeynmanDockInput {
 
 export interface FeynmanDockProps {
 	viewReader?: ViewReaderRef<string>;
+	workingRef?: { current: string };
 	callId: string;
 	input: FeynmanDockInput;
 	hasRetell?: boolean;
@@ -46,6 +48,7 @@ export interface FeynmanDockProps {
  */
 export function FeynmanDock({
 	viewReader,
+	workingRef,
 	callId,
 	input,
 	hasRetell = false,
@@ -65,6 +68,10 @@ export function FeynmanDock({
 
 	const draftRef = useRef(draft);
 	draftRef.current = draft;
+
+	useLayoutEffect(() => {
+		if (workingRef) workingRef.current = draft;
+	}, [workingRef, draft]);
 
 	useLayoutEffect(() => {
 		if (!viewReader) return;
@@ -165,11 +172,16 @@ export function FeynmanDock({
 									</div>
 									<ul className="flex flex-col gap-1 text-xs text-muted-foreground">
 										{input.keyPoints.map((kp) => (
-											<li key={kp.id} data-status={kp.status} className="flex items-baseline gap-1.5">
-												<span className="font-mono">
-													{kp.status === "covered" ? "✓" : kp.status === "missed" ? "×" : "·"}
-												</span>
-												<span className={kp.status === "covered" ? "text-foreground" : undefined}>{kp.label}</span>
+											<li key={kp.id} data-status={kp.status} className="flex flex-col gap-0.5">
+												<div className="flex items-baseline gap-1.5">
+													<span className="font-mono">
+														{kp.status === "covered" ? "✓" : kp.status === "missed" ? "×" : kp.status === "confused" ? "?" : "·"}
+													</span>
+													<span className={kp.status === "covered" ? "text-foreground" : undefined}>{kp.label}</span>
+												</div>
+												{kp.note && (
+													<span className="pl-3.5 text-[11px] text-muted-foreground/80">{kp.note}</span>
+												)}
 											</li>
 										))}
 									</ul>

@@ -59,6 +59,9 @@ import { useRightShelf } from "@/components/right-shelf/right-shelf-context";
 import { MicroPromptRail } from "@/components/micro-prompt-rail";
 import { FeynmanDock } from "@/components/feynman-dock";
 import { activeTeachBackOf, type ActiveTeachBack } from "@/lib/teach-back-state";
+import { ReviewDock, ReviewSummaryCard } from "@/components/review-dock";
+import { activeReviewDeckOf, parseReviewDeckSubmission, type ActiveReviewDeck } from "@/lib/review-deck-state";
+import type { CourseType } from "@/src/core";
 import { ScaleIcon } from "lucide-react";
 import {
 	isProviderKeyRefusal,
@@ -283,6 +286,8 @@ export function Chat({
 	initiallyCompacting = false,
 	initialConfigured = false,
 	kind = "teach",
+	courseId = null,
+	courseType,
 }: {
 	chatId: string;
 	title: string;
@@ -293,6 +298,8 @@ export function Chat({
 	 *  renders no phase chip (no probe→teach arc applies) and a Practice
 	 *  tag rides the header instead. */
 	kind?: "teach" | "practice";
+	courseId?: string | null;
+	courseType?: CourseType;
 	initialPrompt?: string;
 	/** A teacher turn is running server-side but attached to no client
 	 * (navigated away mid-turn, returned while in flight). */
@@ -597,10 +604,28 @@ export function Chat({
 	const activeProblemRef = useRef(activeProblem);
 	activeProblemRef.current = activeProblem;
 	const { features } = useFeatures();
+	const resolvedCourseType: CourseType = courseType ?? (kind === "practice" ? "practice" : "teach");
+	const isFeynmanMode = resolvedCourseType === "feynman";
 	const activeTeachBack = useMemo(
 		() => (features.feynmanDock ? activeTeachBackOf(nativeMessages) : null),
 		[features.feynmanDock, nativeMessages],
 	);
+	const activeReviewDeck = useMemo(
+		() => activeReviewDeckOf(nativeMessages),
+		[nativeMessages],
+	);
+	const { setCurrentCourseId, setActiveTab: setShelfTab } = useRightShelf();
+	useEffect(() => {
+		setCurrentCourseId(courseId ?? null);
+		return () => setCurrentCourseId(null);
+	}, [courseId, setCurrentCourseId]);
+	useEffect(() => {
+		if (resolvedCourseType === "practice" || resolvedCourseType === "review") {
+			setShelfTab("review-desk");
+		} else if (resolvedCourseType === "organize") {
+			setShelfTab("bookshelf");
+		}
+	}, [resolvedCourseType, setShelfTab]);
 
 	const localStream = status === "submitted" || status === "streaming";
 	const busy = localStream || turnInFlight || reconciliation !== "ready";
@@ -1898,39 +1923,47 @@ export function Chat({
 									teachStepIndex(m.parts) === -1 ? (
 										<PhaseDivider key={`teach-${m.id || `m-${mi}`}`} phase="teach" />
 									) : null}
-									{m.role === "user" ? (
-										/* THE DOCUMENT ROW (owner round, 2026-10-05): no right-aligned
-										    bubble — the transcript reads as a document. User text is a
-										    full-width quote block: muted "You" label, muted rail,
-										    FULL-opacity text (learner words are content, not whisper).
-										    Distinguished from user thinking at a glance: thinking is
-										    collapsed + 50% italic; this is upright and present.
-										    User text renders plain — the model's LaTeX pipeline is not
-										    applied to learner-authored text ($ stays $, no surprises).
-										    Rendered WITHOUT the Message wrapper — that is the bubble. */
+									{m.role === "user" ? (() => {
+										const rawUserText = m.parts.filter((p) => p.type === "text").map((p) => p.text).join("\n");
+										const reviewSummary = parseReviewDeckSubmission(rawUserText);
+										if (reviewSummary) {
+											return <ReviewSummaryCard key={`rs-${m.id || mi}`} submission={reviewSummary} />;
+										}
+										return (
 											<div
-										data-testid="user-message"
-										data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}
-										/* THE DOCUMENT, ALL-IN (owner rounds two+three, 2026-10-07):
-										    no chat side — the user message is a full-width card-color
-										    BAND, the IDENTICAL geometry as the thinking rows: 5px band
-										    padding, the left gap matches it, the rail fills the 3ch
-										    inset (the band is the authorship mark against the agent's
-										    transparent prose). The "You" label stays — one register
-										    with the thinking labels. */
-										className="my-2 w-full border-l-[calc(3ch-14px)] border-muted-foreground/30 bg-card py-1 pl-[14px] pr-4 font-ui text-xs"
-									>
-												{/* The rail GROUPS (owner round 4, 2026-10-05): the YOU heading
-												    sits INSIDE the rail, same mono-xs register and same 1ch
-												    rail as the thinking rows — one quote geometry. */}
-												<div className="font-medium uppercase tracking-wide text-muted-foreground">You</div>
+												data-testid="user-message"
+												data-role-layout={isFeynmanMode ? "feynman-speaker" : "standard"}
+												data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}
+												className={
+													isFeynmanMode
+														? "my-3 w-full py-1"
+														: "my-2 w-full border-l-[calc(3ch-14px)] border-muted-foreground/30 bg-card py-1 pl-[14px] pr-4 font-ui text-xs"
+												}
+											>
+												<div className="lh-label-zh-auto mb-0.5 font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
+													{isFeynmanMode ? t("transcript.speaker") : t("transcript.you")}
+												</div>
 												<div className="lh-prose whitespace-pre-wrap text-foreground">
-													<PathText text={m.parts.filter((p) => p.type === "text").map((p) => p.text).join("\n")} />
+													<PathText text={rawUserText} />
 												</div>
 												<SubmittedImages images={m.parts.filter((part) => part.type === "image").map(part => ({ type: "image" as const, data: part.data as string, mimeType: part.mimeType as string }))} />
 											</div>
-									) : (
-									<Message from="assistant" className="max-w-full" data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}>
+										);
+									})() : (
+									<Message
+										from="assistant"
+										data-role-layout={isFeynmanMode ? "feynman-listener" : "standard"}
+										className={cn(
+											"max-w-full",
+											isFeynmanMode && "my-2 border-l-[calc(3ch-14px)] border-muted-foreground/30 bg-card py-1.5 pl-[14px] pr-4",
+										)}
+										data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}
+									>
+									{isFeynmanMode && (
+										<div className="lh-label-zh-auto font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
+											{t("transcript.listener")}
+										</div>
+									)}
 									<MessageContent className="w-full">
 											{m.parts.map((part, pi) => {
 												if (part.pluginProblem) return <ProblemCard key={pi} part={{ ...part, state: part.state ?? "input-available", toolCallId: part.toolCallId ?? "" }} />;
@@ -2025,6 +2058,46 @@ export function Chat({
 												}
 											})}
 										</MessageContent>
+										{!isFeynmanMode && features.challengeButton && !busy && m.parts.some((p) => p.type === "text" && p.text?.trim()) && (
+											<div
+												data-testid="assistant-stance-bar"
+												className="mt-1 flex items-center gap-3 font-ui text-[11px] text-muted-foreground/70 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
+											>
+												<button
+													type="button"
+													onClick={() => {
+														const seed = locale === "zh-CN" ? "我对上面这段结论有疑问：" : "I'd like to challenge that point: ";
+														applyText(textRef.current.trim() ? `${textRef.current}\n${seed}` : seed);
+														requestAnimationFrame(() => composerInputRef.current?.focus());
+													}}
+													className="cursor-pointer transition-colors hover:text-foreground"
+												>
+													{t("stance.challenge")}
+												</button>
+												<button
+													type="button"
+													onClick={() => {
+														const seed = locale === "zh-CN" ? "上面这一步我没太听懂，能换个更直白的讲法吗？" : "I didn't quite follow that step — could you explain it more simply?";
+														applyText(seed);
+														requestAnimationFrame(() => composerInputRef.current?.focus());
+													}}
+													className="cursor-pointer transition-colors hover:text-foreground"
+												>
+													{t("stance.confused")}
+												</button>
+												<button
+													type="button"
+													onClick={() => {
+														const seed = locale === "zh-CN" ? "能就刚才这个点举一个具体的例子吗？" : "Could you give a concrete example of that?";
+														applyText(seed);
+														requestAnimationFrame(() => composerInputRef.current?.focus());
+													}}
+													className="cursor-pointer transition-colors hover:text-foreground"
+												>
+													{t("stance.example")}
+												</button>
+											</div>
+										)}
 										{m.role === "assistant" && renderSideEntry(sideEntries.get(m.id)?.get(m.parts.length))}
 									</Message>
 									)}
@@ -2139,6 +2212,11 @@ export function Chat({
 								: "I'm done retelling — please summarize my understanding and wrap up.";
 						void prepareText(exitText);
 					}}
+					reviewDeck={activeReviewDeck}
+					onSubmitReviewDeck={(formatted) => {
+						void prepareText(formatted);
+					}}
+					courseType={resolvedCourseType}
 					pluginPractice={activeProblem?.pluginProblem && activeProblemOccurrence ? {
 						snapshot: activeProblem.pluginProblem, occurrence: activeProblemOccurrence, chatId, draft: pluginProblemDraft(activeProblem.pluginProblem),
 						available: pluginProblemAvailability?.problemId === activeProblem.pluginProblem.problemId && pluginProblemAvailability.status === "available",
@@ -2469,6 +2547,7 @@ export function DockOverlay({
 	workingRef,
 	practice, pluginPractice,
 	teachBack, onSubmitTeachBack, onExitTeachBack,
+	reviewDeck, onSubmitReviewDeck, courseType = "teach",
 	compactionRunning,
 	onSubmitThinking,
 	requiresReveal,
@@ -2531,6 +2610,9 @@ export function DockOverlay({
 	teachBack?: ActiveTeachBack | null;
 	onSubmitTeachBack?: (text: string) => void;
 	onExitTeachBack?: () => void;
+	reviewDeck?: ActiveReviewDeck | null;
+	onSubmitReviewDeck?: (formatted: string) => void;
+	courseType?: CourseType;
 	/** (commit, text) — the practice dock's two submit lanes. */
 	onSubmitThinking: (text: string) => void;
 	/** Teach-phase pending question: arrives collapsed behind the reveal button (W5). */
@@ -2595,7 +2677,7 @@ export function DockOverlay({
 
 	const pendingId = pluginQuestion ? pluginQuestionOccurrenceKey(pluginQuestion.occurrence) : unreadablePlugin ? "unreadable-plugin-question" : pending?.key ?? null;
 	const readingInputRef = useRef<HTMLDivElement>(null);
-	const ownsDock = !!pending || !!pluginQuestion || unreadablePlugin || !!practice || !!teachBack;
+	const ownsDock = !!pending || !!pluginQuestion || unreadablePlugin || !!practice || !!teachBack || !!reviewDeck;
 	const initialPendingRef = useRef(pendingId);
 	// Stable reader objects with `changed` from the start (React's development
 	// server renderer seals useRef objects, so assigning `changed` onto refs
@@ -2671,7 +2753,9 @@ export function DockOverlay({
 			? `practice:${pluginPractice?.snapshot.problemId ?? practice.toolCallId}`
 			: teachBack
 				? `teach-back:${teachBack.toolCallId}`
-				: "chat";
+				: reviewDeck
+					? `review-deck:${reviewDeck.toolCallId}`
+					: "chat";
 
 	useLayoutEffect(() => {
 		if (!viewReader || !viewTargets) return;
@@ -3004,6 +3088,7 @@ export function DockOverlay({
 					<MicroPromptRail
 						visible={!ownsDock && !busy && !setupCta}
 						showResume={showResumePrompt}
+						courseType={courseType}
 						onSelect={onQuickPrompt}
 					/>
 					{/* The reading-thinking field (owner 2026-10-03): mounted while a
@@ -3092,6 +3177,7 @@ export function DockOverlay({
 									callId={teachBack.toolCallId}
 									input={teachBack.input}
 									hasRetell={teachBack.hasRetell}
+									workingRef={workingRef}
 									expanded={expanded}
 									onExpand={() => {
 										setExpanded(true);
@@ -3099,6 +3185,20 @@ export function DockOverlay({
 									}}
 									onSubmit={(retell) => onSubmitTeachBack?.(retell)}
 									onExit={onExitTeachBack}
+									onEscape={dictationCancel}
+									compactionRunning={compactionRunning}
+								/>
+							) : reviewDeck ? (
+								<ReviewDock
+									callId={reviewDeck.toolCallId}
+									input={reviewDeck.input}
+									workingRef={workingRef}
+									expanded={expanded}
+									onExpand={() => {
+										setExpanded(true);
+										void suppressFoldDuringReveal();
+									}}
+									onSubmitSummary={(formatted) => onSubmitReviewDeck?.(formatted)}
 									onEscape={dictationCancel}
 									compactionRunning={compactionRunning}
 								/>

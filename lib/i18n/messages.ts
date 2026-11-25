@@ -235,6 +235,26 @@ const MESSAGES = {
 		"side.placeholder.passage": "就这段内容提问…",
 		"side.placeholder.followup": "继续追问…",
 		"side.placeholder.default": "提一个旁路问题…",
+
+		// ReviewDock & role-aware transcript & quick stance bar
+		"review.barLabel": "复盘翻卡",
+		"review.title": "快闪复盘",
+		"review.answerLabel": "核心要点",
+		"review.mistakeHintPrefix": "易错点：",
+		"review.yourNotePrefix": "你的盲答：",
+		"review.notePlaceholder": "先用一句话盲答或默想（可留空，Enter 或 Space 翻面）…",
+		"review.flipHint": "Space 翻面 · 1 稳了 · 2 模糊 · 3 忘了",
+		"review.flip": "翻面核对",
+		"review.rate.solid": "稳了",
+		"review.rate.fuzzy": "模糊",
+		"review.rate.forgot": "忘了",
+		"review.summaryLabel": "复盘小结",
+		"transcript.you": "你",
+		"transcript.speaker": "你 · 主讲",
+		"transcript.listener": "听众追问",
+		"stance.challenge": "质疑",
+		"stance.confused": "没听懂",
+		"stance.example": "举个例子",
 	},
 	en: {
 		// Micro-prompt rail
@@ -470,6 +490,26 @@ const MESSAGES = {
 		"side.placeholder.passage": "Ask about this passage…",
 		"side.placeholder.followup": "Ask a follow-up…",
 		"side.placeholder.default": "Ask a side question…",
+
+		// ReviewDock & role-aware transcript & quick stance bar
+		"review.barLabel": "Review deck",
+		"review.title": "Quick review",
+		"review.answerLabel": "Key takeaway",
+		"review.mistakeHintPrefix": "Watch out: ",
+		"review.yourNotePrefix": "Your recall: ",
+		"review.notePlaceholder": "Jot a quick recall note (optional — Enter or Space to flip)…",
+		"review.flipHint": "Space flip · 1 solid · 2 fuzzy · 3 forgot",
+		"review.flip": "Flip card",
+		"review.rate.solid": "Solid",
+		"review.rate.fuzzy": "Fuzzy",
+		"review.rate.forgot": "Forgot",
+		"review.summaryLabel": "Review summary",
+		"transcript.you": "You",
+		"transcript.speaker": "You · Speaker",
+		"transcript.listener": "Listener",
+		"stance.challenge": "Challenge",
+		"stance.confused": "Unclear",
+		"stance.example": "Example",
 	},
 } as const;
 
