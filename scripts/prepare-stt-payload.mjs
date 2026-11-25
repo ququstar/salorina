@@ -26,7 +26,7 @@ const SERVER = path.join(ROOT, "src", "stt-bridge", "server.mjs");
 const MODEL_SOURCE =
 	process.argv.find((a) => a.startsWith("--model="))?.slice("--model=".length) ??
 	process.env.LH_STT_MODEL_SOURCE ??
-	path.join("D:\\PatchKit\\tools\\stt-bridge\\models-sherpa\\sherpa-onnx-whisper-base");
+	path.join("D:\\PatchKit\\tools\\stt-bridge\\models-sherpa\\sherpa-onnx-whisper-small");
 
 const DEPS = ["ws", "sherpa-onnx-node", "sherpa-onnx-win-x64", "opencc-js"];
 
