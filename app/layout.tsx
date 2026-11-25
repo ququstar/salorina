@@ -7,6 +7,9 @@ import { AppShell, SidebarProvider } from "@/components/sidebar";
 import { ActivityProvider } from "@/components/activity-dock";
 import { ServerEventsProvider } from "@/components/server-events";
 import { AppearanceProvider } from "@/components/settings/appearance";
+import { FeaturesProvider } from "@/components/features-provider";
+import { RightShelfProvider } from "@/components/right-shelf/right-shelf-context";
+import { LocaleProvider } from "@/lib/i18n/locale-context";
 import UpdateBanner from "@/components/update-banner";
 import { PluginsProvider } from "@/components/plugins";
 import { readThemeBoot } from "@/src/server";
@@ -30,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	const { appearance, theme, vars } = readThemeBoot();
 	return (
 		<html
-			lang="en"
+			lang="zh-CN"
 			className={`${theme.mode} ${ui.variable} ${prose.variable}`}
 			style={vars as React.CSSProperties}
 			suppressHydrationWarning
@@ -38,17 +41,23 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			<body className="min-h-dvh antialiased">
 			{/* The notification channel rides OUTSIDE everything: sidebar, dock,
 				 and pages all subscribe as the polls retire (push S3, 2026-10-02). */}
+			<LocaleProvider defaultLocale="zh-CN">
 			<ServerEventsProvider>
 				<PluginsProvider>
 					<AppearanceProvider initialAppearance={appearance} initialTheme={theme}>
-						<SidebarProvider>
-							<ActivityProvider>
-								<AppShell>{children}</AppShell>
-							</ActivityProvider>
-						</SidebarProvider>
+						<FeaturesProvider>
+							<SidebarProvider>
+								<RightShelfProvider>
+									<ActivityProvider>
+										<AppShell>{children}</AppShell>
+									</ActivityProvider>
+								</RightShelfProvider>
+							</SidebarProvider>
+						</FeaturesProvider>
 					</AppearanceProvider>
 				</PluginsProvider>
 			</ServerEventsProvider>
+			</LocaleProvider>
 			{/* Auto-update banner (Wave C): fixed card, Electron-only pushes. */}
 			<UpdateBanner />
 		</body>

@@ -51,6 +51,15 @@ import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { JobsContext } from "@/components/jobs-context";
 import { StatsBar } from "@/components/stats-bar";
 import { useServerEvent, useServerResync } from "@/components/server-events";
+import { humanizeChatError } from "@/lib/error-humanize";
+import { useLocale } from "@/lib/i18n/locale-context";
+import { useFeatures } from "@/components/features-provider";
+import { RightShelfToggle } from "@/components/right-shelf/right-shelf";
+import { useRightShelf } from "@/components/right-shelf/right-shelf-context";
+import { MicroPromptRail } from "@/components/micro-prompt-rail";
+import { FeynmanDock } from "@/components/feynman-dock";
+import { activeTeachBackOf, type ActiveTeachBack } from "@/lib/teach-back-state";
+import { ScaleIcon } from "lucide-react";
 import {
 	isProviderKeyRefusal,
 	firstSourceTextParts,
@@ -587,6 +596,11 @@ export function Chat({
 	const activeProblemOccurrence = activeProblemOccurrenceOf(nativeMessages);
 	const activeProblemRef = useRef(activeProblem);
 	activeProblemRef.current = activeProblem;
+	const { features } = useFeatures();
+	const activeTeachBack = useMemo(
+		() => (features.feynmanDock ? activeTeachBackOf(nativeMessages) : null),
+		[features.feynmanDock, nativeMessages],
+	);
 
 	const localStream = status === "submitted" || status === "streaming";
 	const busy = localStream || turnInFlight || reconciliation !== "ready";
@@ -950,6 +964,8 @@ export function Chat({
 			...pick('[data-testid="composer"] [data-file-path-input]'),
 		];
 	}, []);
+	const { locale, t } = useLocale();
+	const { closeShelf: closeRightShelf } = useRightShelf();
 	useFieldCycle(cycleChatFields);
 	const recording = useDictation({
 		// Ref-first (see textRef): the join is computed from the mirror so a
@@ -1047,6 +1063,9 @@ export function Chat({
 		</div>;
 	};
 	const sideThreadOpenRef = useRef(false);
+	useEffect(() => {
+		if (sideThread.state?.mode === "panel") closeRightShelf();
+	}, [sideThread.state?.mode, closeRightShelf]);
 	sideThreadOpenRef.current = sideThread.state !== null;
 	const closeSideThreadRef = useRef(closeSideThread);
 	closeSideThreadRef.current = closeSideThread;
@@ -1061,7 +1080,28 @@ export function Chat({
 	}, [toggleQuestionThread]);
 	// Advancing the lesson does not close or disable an old conversation.
 	const sideActions = useMemo(() => createSideQuestionActions({ open: openSideThread }), [openSideThread]);
-	const selectionActions = useMemo(() => [citeAction, ...sideActions], [citeAction, sideActions]);
+	const challengeAction = useMemo(
+		() => ({
+			id: "challenge",
+			label: t("selection.challenge"),
+			ariaLabel: t("selection.challengeAria"),
+			icon: ScaleIcon,
+			visible: () => features.challengeButton,
+			onSelect: (capture: { selector: { text: string } }) => {
+				const quote = capture.selector.text.trim().slice(0, 120);
+				if (!quote) return false;
+				const prefix =
+					locale === "zh-CN"
+						? `关于「${quote}」我有疑问：`
+						: `I'd like to challenge "${quote}": `;
+				applyText(textRef.current.trim() ? `${textRef.current}\n${prefix}` : prefix);
+				requestAnimationFrame(() => composerInputRef.current?.focus());
+				return true;
+			},
+		}),
+		[features.challengeButton, locale, t, applyText],
+	);
+	const selectionActions = useMemo(() => [citeAction, ...sideActions, challengeAction], [citeAction, sideActions, challengeAction]);
 	const router = useRouter();
 	const transcriptElementRef = useRef<HTMLElement | null>(null);
 	transcriptElementRef.current = transcriptElement;
@@ -1755,6 +1795,7 @@ export function Chat({
 						<PhaseChip phase={phases.at(-1) ?? "probe"} />
 					)}
 					<PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
+					<RightShelfToggle />
 				</TopBar>
 
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
@@ -2023,16 +2064,27 @@ export function Chat({
 								<PendingTurnIndicator evaluating={evaluating} />
 							)}
 							{openingError && <p role="alert" className="text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
-							{error && (
-								<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
-									<span>Something went wrong: {error.message}</span>
-									{retryable && (
-										<Button variant="outline" size="xs" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
-											Retry
-										</Button>
-									)}
-								</div>
-							)}
+							{error && (() => {
+								const friendly = humanizeChatError(error.message, locale);
+								return (
+									<div className="flex items-start justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
+										<div className="min-w-0 flex-1">
+											<span>{friendly.headline}</span>
+											{friendly.detail && (
+												<details className="mt-1 text-xs text-muted-foreground">
+													<summary className="cursor-pointer select-none hover:text-foreground">{t("chat.errorDetails")}</summary>
+													<pre className="mt-1 whitespace-pre-wrap break-all font-mono text-[11px]">{friendly.detail}</pre>
+												</details>
+											)}
+										</div>
+										{retryable && (
+											<Button variant="outline" size="xs" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
+												{t("chat.retry")}
+											</Button>
+										)}
+									</div>
+								);
+							})()}
 						</div>
 
 						{/* The dock's reserved tail (DockOverlay reports its height):
@@ -2076,6 +2128,17 @@ export function Chat({
 					onSaveQuestionDraft={(form) => { if (pending) saveQuestionDraft(pending.key, { form }); }}
 					workingRef={workingRef}
 					practice={activeProblem}
+					teachBack={activeTeachBack}
+					onSubmitTeachBack={(retell) => {
+						void prepareText(retell);
+					}}
+					onExitTeachBack={() => {
+						const exitText =
+							locale === "zh-CN"
+								? "我讲完了，请帮我总结一下这轮费曼复述的掌握情况并结束复述。"
+								: "I'm done retelling — please summarize my understanding and wrap up.";
+						void prepareText(exitText);
+					}}
 					pluginPractice={activeProblem?.pluginProblem && activeProblemOccurrence ? {
 						snapshot: activeProblem.pluginProblem, occurrence: activeProblemOccurrence, chatId, draft: pluginProblemDraft(activeProblem.pluginProblem),
 						available: pluginProblemAvailability?.problemId === activeProblem.pluginProblem.problemId && pluginProblemAvailability.status === "available",
@@ -2101,6 +2164,12 @@ export function Chat({
 					dictationSlot={<DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
+					busy={busy}
+					showResumePrompt={messages.length === 0}
+					onQuickPrompt={(prompt) => {
+						applyText(prompt);
+						requestAnimationFrame(() => composerInputRef.current?.focus());
+					}}
 					setupCta={
 						zeroKeys ? (
 							<ZeroKeysPill onOpen={() => setSetupOpen(true)} />
@@ -2399,6 +2468,7 @@ export function DockOverlay({
 	onSaveQuestionDraft,
 	workingRef,
 	practice, pluginPractice,
+	teachBack, onSubmitTeachBack, onExitTeachBack,
 	compactionRunning,
 	onSubmitThinking,
 	requiresReveal,
@@ -2421,6 +2491,9 @@ export function DockOverlay({
 	dictationCancel,
 	setupCta,
 	queuedSteers,
+	busy,
+	showResumePrompt,
+	onQuickPrompt,
 }: {
 	viewReader?: SessionInputViewReader;
 	viewTargets?: SessionViewTargets;
@@ -2455,6 +2528,9 @@ export function DockOverlay({
 	 *  question (the composer is replaced); null in teaching sessions. */
 	practice: { toolCallId: string; input: unknown } | null;
 	pluginPractice?: Omit<PluginProblemDockProps, "expanded" | "onExpand">;
+	teachBack?: ActiveTeachBack | null;
+	onSubmitTeachBack?: (text: string) => void;
+	onExitTeachBack?: () => void;
 	/** (commit, text) — the practice dock's two submit lanes. */
 	onSubmitThinking: (text: string) => void;
 	/** Teach-phase pending question: arrives collapsed behind the reveal button (W5). */
@@ -2493,6 +2569,9 @@ export function DockOverlay({
 	/** The queued-steer indicator's lines (composer steering, 2026-10-03):
 	 *  already filtered by visibleQueuedSteers — only undrained steers. */
 	queuedSteers: QueuedSteerLine[];
+	busy: boolean;
+	showResumePrompt: boolean;
+	onQuickPrompt: (prompt: string) => void;
 	/** The persistent setup CTA (BYOK, owner 2026-09-22): the same pill
 	 *  home and /chat/new carry, above the composer while slots are unset. */
 	setupCta?: React.ReactNode;
@@ -2516,7 +2595,7 @@ export function DockOverlay({
 
 	const pendingId = pluginQuestion ? pluginQuestionOccurrenceKey(pluginQuestion.occurrence) : unreadablePlugin ? "unreadable-plugin-question" : pending?.key ?? null;
 	const readingInputRef = useRef<HTMLDivElement>(null);
-	const ownsDock = !!pending || !!pluginQuestion || unreadablePlugin || !!practice;
+	const ownsDock = !!pending || !!pluginQuestion || unreadablePlugin || !!practice || !!teachBack;
 	const initialPendingRef = useRef(pendingId);
 	// Stable reader objects with `changed` from the start (React's development
 	// server renderer seals useRef objects, so assigning `changed` onto refs
@@ -2590,7 +2669,9 @@ export function DockOverlay({
 		? `question:${pending.key}`
 		: practice
 			? `practice:${pluginPractice?.snapshot.problemId ?? practice.toolCallId}`
-			: "chat";
+			: teachBack
+				? `teach-back:${teachBack.toolCallId}`
+				: "chat";
 
 	useLayoutEffect(() => {
 		if (!viewReader || !viewTargets) return;
@@ -2920,6 +3001,11 @@ export function DockOverlay({
 					    rounding starts, truncated, no background, no container. A
 					    line dies when its card lands (visibleQueuedSteers). */}
 					<QueuedSteersBody steers={queuedSteers} />
+					<MicroPromptRail
+						visible={!ownsDock && !busy && !setupCta}
+						showResume={showResumePrompt}
+						onSelect={onQuickPrompt}
+					/>
 					{/* The reading-thinking field (owner 2026-10-03): mounted while a
 					    teach-phase check waits — the same cue that collapses it. It
 					    claims dictated speech until the learner reveals the check
@@ -2998,6 +3084,21 @@ export function DockOverlay({
 									onPrepareSubmission={onPrepareThinking}
 									hasPendingInput={pendingThinkingInput}
 									preparing={preparing}
+									onEscape={dictationCancel}
+									compactionRunning={compactionRunning}
+								/>
+							) : teachBack ? (
+								<FeynmanDock
+									callId={teachBack.toolCallId}
+									input={teachBack.input}
+									hasRetell={teachBack.hasRetell}
+									expanded={expanded}
+									onExpand={() => {
+										setExpanded(true);
+										void suppressFoldDuringReveal();
+									}}
+									onSubmit={(retell) => onSubmitTeachBack?.(retell)}
+									onExit={onExitTeachBack}
 									onEscape={dictationCancel}
 									compactionRunning={compactionRunning}
 								/>

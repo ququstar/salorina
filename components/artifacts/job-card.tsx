@@ -2,6 +2,9 @@
 
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { MessageResponse } from "@/components/ai-elements/message";
+import { AssetSaveButton, useAssetDragProps } from "@/components/right-shelf/asset-save-button";
+import { useRightShelf } from "@/components/right-shelf/right-shelf-context";
+import { useFeatures } from "@/components/features-provider";
 import { isWebSourceUrl, type ArtifactPartProps, type PdfResult, type ResearchResult } from "@/src/core";
 
 /**
@@ -77,7 +80,16 @@ export function PdfBriefCard({ output }: { output: unknown }) {
  * the steer card (sub-agent result delivery) renders the same artifact.
  */
 export function ResearchBriefCard({ output }: { output: unknown }) {
+	const { openCitation } = useRightShelf();
+	const { features } = useFeatures();
 	const result = output as ResearchResult | undefined;
+	const briefPayload = {
+		kind: "brief" as const,
+		title: result?.sources?.[0]?.title ?? "Research brief",
+		format: "md" as const,
+		content: result?.brief ?? "",
+	};
+	const dragProps = useAssetDragProps(briefPayload);
 	if (!result || typeof result.brief !== "string") {
 		return (
 			<div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
@@ -87,10 +99,13 @@ export function ResearchBriefCard({ output }: { output: unknown }) {
 	}
 	const failed = result.brief.startsWith("Research failed");
 	return (
-		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="research-brief-card">
-			<div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-				Research brief
-				{failed && <span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>}
+		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="research-brief-card" {...dragProps}>
+			<div className="mb-1 flex items-center justify-between gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+				<span className="flex items-center gap-2">
+					Research brief
+					{failed && <span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>}
+				</span>
+				{!failed && <AssetSaveButton payload={briefPayload} />}
 			</div>
 			<div className="text-sm [&_p:first-child]:mt-0 [&_p:last-child]:mb-0">
 				<MessageResponse>{result.brief}</MessageResponse>
@@ -106,6 +121,12 @@ export function ResearchBriefCard({ output }: { output: unknown }) {
 										href={s.url}
 										target="_blank"
 										rel="noopener noreferrer"
+										onClick={(e) => {
+											if (features.citationSidebar && features.rightShelf) {
+												e.preventDefault();
+												openCitation(s.url);
+											}
+										}}
 										className="text-primary underline-offset-2 hover:underline"
 									>
 										{s.title}

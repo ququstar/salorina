@@ -1,8 +1,11 @@
 import { clearOpeningPrompt, OPENING_PROMPT_FAILURE, stashOpeningPrompt } from "./opening-prompt";
+import type { CourseType } from "@/src/core";
 
 interface SessionCreation {
 	title: string;
 	kind?: "practice";
+	courseId?: string;
+	courseType?: CourseType;
 	graphContext?: { propositions: readonly { id: string; name: string; statement: string }[] };
 }
 

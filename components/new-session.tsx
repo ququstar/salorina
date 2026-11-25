@@ -10,6 +10,7 @@ import { useFieldCycle } from "@/components/field-cycle";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "@/components/sidebar";
+import { RightShelfToggle } from "@/components/right-shelf/right-shelf";
 import { SetupDialog } from "@/components/setup-dialog";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "@/components/setup-cta";
 import { StatsBar } from "@/components/stats-bar";
@@ -17,7 +18,9 @@ import { ChainTableOverlay } from "@/components/chain-table.tsx";
 import { ComposerActions, NodePickerControl } from "@/components/composer-actions";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { SessionStarter } from "@/components/start-session";
-import type { ChatSettings, GraphSnapshot } from "@/src/core";
+import { useLocale } from "@/lib/i18n/locale-context";
+import type { MessageKey } from "@/lib/i18n/messages";
+import type { ChatSettings, CourseType, GraphSnapshot } from "@/src/core";
 
 /** The draft's pick set (owner round 10): the SAME shape the home pick
  *  bar lifts — resolved nodes as the learner SAW them at pick time. */
@@ -50,6 +53,7 @@ export async function startDraftSession(
 	picks?: readonly DraftPick[],
 	starter = new SessionStarter(),
 	settingsIdentity?: string,
+	course?: { courseId?: string; courseType?: CourseType },
 ): Promise<string | null> {
 	const t = text.trim();
 	if (!t) return null;
@@ -57,10 +61,14 @@ export async function startDraftSession(
 	// from the pick bar creates its session WITH the graph context — the
 	// same contract as the home screen's practice send (the marker with
 	// [id] name: statement lines, target validation's truth set).
+	const courseFields = {
+		...(course?.courseId ? { courseId: course.courseId } : {}),
+		...(course?.courseType ? { courseType: course.courseType } : {}),
+	};
 	return starter.start(
 		mode === "practice"
-			? { title: t, kind: "practice", ...(picks && picks.length > 0 ? { graphContext: { propositions: picks } } : {}) }
-			: { title: t },
+			? { title: t, kind: "practice", ...courseFields, ...(picks && picks.length > 0 ? { graphContext: { propositions: picks } } : {}) }
+			: { title: t, ...courseFields },
 		fetchLike,
 		settingsIdentity,
 	);
@@ -83,6 +91,7 @@ export function DraftShell({
 	onOpenPicker,
 	onClearPicks,
 	overlay,
+	courseContextBadge,
 }: {
 	busy: boolean;
 	text: string;
@@ -110,6 +119,7 @@ export function DraftShell({
 	 *  the graph view (the overlay fills its column, never the sidebar).
 	 *  Passed as a node so the pick state stays in NewSession. */
 	overlay?: ReactNode;
+	courseContextBadge?: string | null;
 }) {
 	const controller = useOptionalInteractionLayers();
 	const pathname = usePathname();
@@ -169,6 +179,9 @@ export function DraftShell({
 			    law: no-drag subtraction resolves by DOM order, so every
 			    carved control later in the tree subtracts correctly). */}
 			<div className="lh-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
+			<div className="lh-no-drag lh-wco-floating absolute right-2 top-2 z-10">
+				<RightShelfToggle />
+			</div>
 			<div className="flex min-w-0 flex-1 flex-col">
 				<div ref={bodyRef} className="relative flex min-h-0 flex-1">
 					{/* The pointer-events pattern (953b22b): the sticky wrapper is
@@ -178,7 +191,7 @@ export function DraftShell({
 						<Conversation className="h-full min-w-0 flex-1" initial="instant">
 							<ConversationContent className="min-h-full gap-0 p-0">
 								<ConversationEmptyState
-									title={mode === "practice" ? "New practice session" : "New session"}
+									title={courseContextBadge ? courseContextBadge : mode === "practice" ? "New practice session" : "New session"}
 									description={
 										mode === "practice"
 											? "Pick nodes from your knowledge graph, describe what you want to practice, or bring your own problem."
@@ -239,7 +252,20 @@ export function DraftShell({
 	);
 }
 
-export function NewSession({ initialConfigured, mode = "teach" }: { initialConfigured: boolean; mode?: "teach" | "practice" }) {
+export function NewSession({
+	initialConfigured,
+	mode = "teach",
+	courseId,
+	courseName,
+	courseType,
+}: {
+	initialConfigured: boolean;
+	mode?: "teach" | "practice";
+	courseId?: string;
+	courseName?: string;
+	courseType?: CourseType;
+}) {
+	const { t } = useLocale();
 	const router = useRouter();
 	const [text, setText] = useState("");
 	/* The draft MIRROR ("nothing gets lost" round, 2026-10-01): the shell's
@@ -316,7 +342,7 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 		setBusy(true);
 		setStartError(false);
 		void startDraftSession(draft, fetch, mode === "practice" ? "practice" : undefined, mode === "practice" ? picksRef.current : undefined,
-			starterRef.current, JSON.stringify(catalog?.slots.strong))
+			starterRef.current, JSON.stringify(catalog?.slots.strong), { courseId, courseType })
 			.then((target) => {
 				if (target) router.push(target);
 				else { startingRef.current = false; setBusy(false); }
@@ -326,7 +352,17 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 				setBusy(false);
 				setStartError(true);
 			});
-	}, [router, configured, zeroKeys, catalog, mode]);
+	}, [router, configured, zeroKeys, catalog, mode, courseId, courseType]);
+
+	const courseContextBadge =
+		courseName || courseType
+			? [
+					courseName ? `《${courseName}》` : null,
+					courseType ? t(`courseType.${courseType}` as MessageKey) : null,
+				]
+					.filter(Boolean)
+					.join(" · ")
+			: null;
 
 	return (
 		<>
@@ -337,6 +373,7 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 				onChange={applyText}
 				onSend={send}
 				mode={mode}
+				courseContextBadge={courseContextBadge}
 				picks={picks}
 				onOpenPicker={openPicker}
 				onClearPicks={() => applyPicks([])}

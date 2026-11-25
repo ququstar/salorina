@@ -4,6 +4,7 @@ import { DownloadIcon, MaximizeIcon } from "lucide-react";
 import { useSessionMermaid } from "@/components/session-overlay";
 import { downloadFile } from "@/components/artifacts/download";
 import { ToolCallCard } from "@/components/artifacts/tool-call-card";
+import { AssetSaveButton, useAssetDragProps } from "@/components/right-shelf/asset-save-button";
 import type { ArtifactPartProps, ImageSnapshot, ShowImageDetails } from "@/src/core";
 import { useImageSnapshot } from "./use-image-snapshot";
 
@@ -68,6 +69,13 @@ function StoredImageCard({ details }: { details: ShowImageDetails }) {
 /** Resolved presentation shared by inline display, download and fullscreen. */
 export function ImagePresentation({ image }: { image: ImageSnapshot & Pick<ShowImageDetails, "path" | "caption"> }) {
 	const overlay = useSessionMermaid();
+	const assetPayload = {
+		kind: "image" as const,
+		title: image.caption ?? baseName(image.path),
+		format: "png" as const,
+		content: `data:${image.mimeType};base64,${image.data}`,
+	};
+	const dragProps = useAssetDragProps(assetPayload);
 	const save = () => {
 		const bytes = Uint8Array.from(atob(image.data), (c) => c.charCodeAt(0));
 		downloadFile(imageDownloadName(image), bytes, image.mimeType);
@@ -76,7 +84,7 @@ export function ImagePresentation({ image }: { image: ImageSnapshot & Pick<ShowI
 		/* Auto dimensions let the width/60vh constraints scale the whole picture
 		   proportionally, never enlarge it. The wrapper hugs its displayed width;
 		   w-0 + min-w-full keeps the caption from widening the card. */
-		<figure className="my-4 mx-auto w-fit max-w-full" data-testid="image-card">
+		<figure className="my-4 mx-auto w-fit max-w-full" data-testid="image-card" {...dragProps}>
 			<div className="w-fit max-w-full overflow-hidden rounded-lg">
 				{/* An in-memory image from the record; no Next image optimization. */}
 				{/* eslint-disable-next-line @next/next/no-img-element */}
@@ -99,6 +107,7 @@ export function ImagePresentation({ image }: { image: ImageSnapshot & Pick<ShowI
 					)}
 				</div>
 				<div className="flex shrink-0 items-center gap-1.5">
+					<AssetSaveButton payload={assetPayload} />
 					<button
 						type="button"
 						aria-label="Download image"

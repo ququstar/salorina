@@ -5,8 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
-import type { ChatDeleteMode, ThemeMode } from "@/src/core";
-import { DumbbellIcon, FolderPlusIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import type { ChatDeleteMode, CourseListItem, CourseType, ThemeMode } from "@/src/core";
+import { ChevronRightIcon, DumbbellIcon, FolderPlusIcon, MicIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { ActivitySection } from "@/components/activity-dock";
 import { CoverageMenuBlock } from "@/components/extraction-coverage";
 import { LhMark } from "@/components/lh-mark";
@@ -29,6 +29,13 @@ import { kbdEventForAction } from "@/src/core";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { PluginWidgets } from "@/components/plugins";
 import { PluginSidebarActions } from "@/components/plugin-chrome";
+import { CourseTree } from "@/components/course-tree";
+import { RightShelf } from "@/components/right-shelf/right-shelf";
+import { ThemeModeToggle } from "@/components/theme-mode-toggle";
+import { useFeatures } from "@/components/features-provider";
+import { getCourseModeSpec, getPresetSpec, ORDERED_COURSE_MODES } from "@/lib/course-modes";
+import { useLocale } from "@/lib/i18n/locale-context";
+import type { Locale, MessageKey } from "@/lib/i18n/messages";
 import { HostContentRootContext, HostRouteLifetimeProvider } from "@/components/host-content-root";
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { InteractionLayersProvider, useInteractionLayers, useOptionalInteractionLayers } from "@/components/interaction-layers";
@@ -218,6 +225,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
  *  no popping in either direction. */
 export function SidebarToggle() {
 	const { open, toggle } = useSidebar();
+	const { t } = useLocale();
 	return (
 		<span
 			className={cn(
@@ -225,11 +233,11 @@ export function SidebarToggle() {
 				open ? "w-0 -mr-3" : "w-9 mr-0 lh-closed-toggle",
 			)}
 		>
-			<Hint label="Open sidebar" action="toggle-sidebar">
+			<Hint label={t("nav.openSidebar")} action="toggle-sidebar">
 			<Button
 				variant="ghost"
 				size="icon"
-				aria-label="Open sidebar"
+				aria-label={t("nav.openSidebar")}
 				aria-hidden={open}
 				tabIndex={open ? -1 : 0}
 				onClick={toggle}
@@ -268,15 +276,16 @@ function SessionStatus({ busy }: { busy: boolean }) {
  *  in any locale and it sorts (owner, typography round 5; the old
  *  M/D/YYYY was the US convention. A user-locale setting can come later
  *  — trivial, a format function swap). Pure — exported for tests. */
-export function timeAgo(iso: string, now = new Date()): string {
+export function timeAgo(iso: string, now = new Date(), locale: Locale = "en"): string {
+	const zh = locale === "zh-CN";
 	const ms = now.getTime() - new Date(iso).getTime();
-	if (ms < 60_000) return "just now";
+	if (ms < 60_000) return zh ? "刚刚" : "just now";
 	const min = Math.floor(ms / 60_000);
-	if (min < 60) return `${min}m ago`;
+	if (min < 60) return zh ? `${min} 分钟前` : `${min}m ago`;
 	const h = Math.floor(min / 60);
-	if (h < 24) return `${h}h ago`;
+	if (h < 24) return zh ? `${h} 小时前` : `${h}h ago`;
 	const d = Math.floor(h / 24);
-	if (d < 7) return `${d}d ago`;
+	if (d < 7) return zh ? `${d} 天前` : `${d}d ago`;
 	const date = new Date(iso);
 	const mm = String(date.getMonth() + 1).padStart(2, "0");
 	const dd = String(date.getDate()).padStart(2, "0");
@@ -288,14 +297,15 @@ export function timeAgo(iso: string, now = new Date()): string {
  *  typography round 5): it informed no decision — clutter. messageCount
  *  still rides the API payload, so this is a one-line flip back if it's
  *  ever wanted. */
-function sessionMeta(chat: ChatListItem): string {
-	if (chat.compacting) return `Compacting context · ${timeAgo(chat.updatedAt)}`;
-	if (chat.pendingQuestion) return `Waiting for input · ${timeAgo(chat.updatedAt)}`;
+function sessionMeta(chat: ChatListItem, locale: Locale = "en"): string {
+	const zh = locale === "zh-CN";
+	if (chat.compacting) return `${zh ? "正在压缩上下文" : "Compacting context"} · ${timeAgo(chat.updatedAt, undefined, locale)}`;
+	if (chat.pendingQuestion) return `${zh ? "等待回复" : "Waiting for input"} · ${timeAgo(chat.updatedAt, undefined, locale)}`;
 	if ((chat.kind ?? "teach") === "practice" && chat.pendingProblem) {
-		return `Problem waiting · ${timeAgo(chat.updatedAt)}`;
+		return `${zh ? "题目待作答" : "Problem waiting"} · ${timeAgo(chat.updatedAt, undefined, locale)}`;
 	}
-	if (chat.busy) return "Working…";
-	return timeAgo(chat.updatedAt);
+	if (chat.busy) return zh ? "思考中…" : "Working…";
+	return timeAgo(chat.updatedAt, undefined, locale);
 }
 
 /**
@@ -324,6 +334,7 @@ export function SessionRow({
 	/** Right-click opens the context menu (wave 6: Rename / Delete). */
 	onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
+	const { locale } = useLocale();
 	return (
 		<button
 			type="button"
@@ -342,13 +353,16 @@ export function SessionRow({
 			<SessionStatus busy={chat.busy || chat.compacting} />
 			<span className="min-w-0 flex-1">
 				<span className={cn("block truncate", sidebarNameFont(compact))}>{chat.title}</span>
-				{!compact && <span className="block text-xs text-muted-foreground">{sessionMeta(chat)}</span>}
+				{!compact && <span className="block text-xs text-muted-foreground">{sessionMeta(chat, locale)}</span>}
 			</span>
 			{/* The dumbbell rides the FAR RIGHT (owner round 6, 2026-10-05) —
 			    was left of the name; right-aligned keeps the titles flush with
 			    the teaching rows and reads cleaner. */}
 			{(chat.kind ?? "teach") === "practice" && (
-				<DumbbellIcon className="size-3.5 shrink-0 text-muted-foreground/70" aria-label="Practice session" />
+				<DumbbellIcon className="size-3.5 shrink-0 text-muted-foreground/70" aria-label={locale === "zh-CN" ? "专项练习" : "Practice session"} />
+			)}
+			{chat.courseType === "feynman" && (chat.kind ?? "teach") !== "practice" && (
+				<MicIcon className="size-3.5 shrink-0 text-muted-foreground/70" aria-label={locale === "zh-CN" ? "费曼复述" : "Feynman session"} />
 			)}
 		</button>
 	);
@@ -359,6 +373,7 @@ export function SessionRow({
  *  "replace", the header rename's rule), Enter/blur commits, Esc discards.
  *  The row retains the list's density mid-edit. */
 export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false }: { chat: ChatListItem; onCommit: (next: string) => void; onCancel: () => void; depth?: number; compact?: boolean }) {
+	const { locale } = useLocale();
 	const [draft, setDraft] = useState(chat.title);
 	const interactions = useOptionalInteractionLayers();
 	const inputRef = useRef<HTMLInputElement | null>(null);
@@ -402,7 +417,7 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 					data-testid="session-rename-input"
 					className={cn("w-full min-w-0 truncate border-0 border-b border-border bg-transparent px-0 text-foreground outline-none", compact ? sidebarNameFont(true) : "lh-input")}
 				/>
-				{!compact && <span className="block truncate text-xs text-muted-foreground">{sessionMeta(chat)}</span>}
+				{!compact && <span className="block truncate text-xs text-muted-foreground">{sessionMeta(chat, locale)}</span>}
 			</span>
 		</div>
 	);
@@ -415,10 +430,14 @@ export type SessionKindFilter = "teach" | "all" | "practice";
 const KIND_FILTER_KEY = "lh:session-kind-filter";
 
 function SessionsSidebar() {
+	const { t } = useLocale();
+	const { features, mounted: featuresMounted } = useFeatures();
 	const { appearance: { compactSessionList } } = useAppearance();
 	const interactions = useInteractionLayers();
 	const { open, toggle } = useSidebar();
 	const [chats, setChats] = useState<ChatListItem[] | null>(null);
+	const [courses, setCourses] = useState<CourseListItem[] | null>(null);
+	const [creatingCourse, setCreatingCourse] = useState(false);
 	const [query, setQuery] = useState("");
 	const [kindFilter, setKindFilter] = useState<SessionKindFilter>("all");
 	useEffect(() => {
@@ -485,12 +504,22 @@ function SessionsSidebar() {
 		if (refreshInFlightRef.current) return;
 		refreshInFlightRef.current = true;
 		try {
-			const res = await fetch("/api/chats", { cache: "no-store" });
-			const d = (await res.json()) as { chats: ChatListItem[] };
+			const [chatsRes, coursesRes] = await Promise.all([
+				fetch("/api/chats", { cache: "no-store" }),
+				fetch("/api/courses", { cache: "no-store" }).catch(() => null),
+			]);
+			const d = (await chatsRes.json()) as { chats: ChatListItem[] };
 			setChats(d.chats);
+			if (coursesRes && coursesRes.ok) {
+				const cd = (await coursesRes.json()) as { courses: CourseListItem[] };
+				setCourses(cd.courses ?? []);
+			} else {
+				setCourses((prev) => prev ?? []);
+			}
 		} catch {
 			// a transient failure keeps the last snapshot
 			setChats((prev) => prev ?? []);
+			setCourses((prev) => prev ?? []);
 		} finally {
 			refreshInFlightRef.current = false;
 		}
@@ -562,12 +591,14 @@ function SessionsSidebar() {
 	useServerEvent("turn-settled", scheduleEventRefresh);
 	useServerEvent("compaction-changed", scheduleEventRefresh);
 	useServerResync(() => void refreshRef.current());
-	useEffect(
-		() => () => {
+	useEffect(() => {
+		const onCoursesChanged = () => void refreshRef.current();
+		window.addEventListener("lh:courses-changed", onCoursesChanged);
+		return () => {
+			window.removeEventListener("lh:courses-changed", onCoursesChanged);
 			if (eventDebounceRef.current) clearTimeout(eventDebounceRef.current);
-		},
-		[],
-	);
+		};
+	}, []);
 
 	/* ── Keyboard seams (shortcut wave A, 2026-09-17; search-walk round
 	   2026-10-10) ── ⌘⇧F focuses the search field — and THE SEARCH OWNS THE
@@ -592,6 +623,7 @@ function SessionsSidebar() {
 	   right-clicked — assigned into a ref before the state flip so the
 	   shell measures it on its first (hidden) pass. */
 	const [ctxChatId, setCtxChatId] = useState<string | null>(null);
+	const [ctxSubmenu, setCtxSubmenu] = useState<"move" | "type" | null>(null);
 	const ctxAnchorRef = useRef<HTMLElement | null>(null);
 	const [renamingId, setRenamingId] = useState<string | null>(null);
 	const [deleting, setDeleting] = useState<ChatListItem | null>(null);
@@ -600,8 +632,44 @@ function SessionsSidebar() {
 		e.preventDefault(); // suppress the native menu
 		ctxAnchorRef.current = e.currentTarget;
 		setCtxFolderId(null);
+		setCtxSubmenu(null);
 		setCtxChatId(chat.id);
 	};
+
+	const patchChatCourse = useCallback(
+		async (id: string, patch: { courseId?: string | null; courseType?: CourseType | null }) => {
+			setCtxChatId(null);
+			setCtxSubmenu(null);
+			setChats((prev) =>
+				prev
+					? prev.map((c) => {
+							if (c.id !== id) return c;
+							const next = { ...c };
+							if (patch.courseId !== undefined) {
+								if (patch.courseId === null) delete next.courseId;
+								else next.courseId = patch.courseId;
+							}
+							if (patch.courseType !== undefined) {
+								if (patch.courseType === null) delete next.courseType;
+								else next.courseType = patch.courseType;
+							}
+							return next;
+						})
+					: prev,
+			);
+			try {
+				await fetch(`/api/chats/${id}`, {
+					method: "PATCH",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(patch),
+				});
+				void refresh();
+			} catch {
+				void refresh();
+			}
+		},
+		[refresh],
+	);
 
 	// The menu contract (agent-section's): any pointerdown outside the menu
 	// or its row closes it; Esc is CLAIMED so it never also aborts a turn
@@ -819,6 +887,14 @@ function SessionsSidebar() {
 		);
 	});
 
+	const useCourseTree =
+		featuresMounted && features.courseLibrary && getPresetSpec(features.studyPreset).showCourseTree;
+	const activeChatId = pathname.startsWith("/chat/") && pathname !== "/chat/new" ? pathname.slice("/chat/".length) : null;
+	const kindFilteredChats = useMemo(
+		() => (kindFilter === "all" || !chats ? chats : chats.filter((c) => (c.kind ?? "teach") === kindFilter)),
+		[chats, kindFilter],
+	);
+
 	return (
 		<aside
 			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}
@@ -841,23 +917,23 @@ function SessionsSidebar() {
 						// of the logo, carrying its real shortcut: ⌘G jumps to
 						// the graph view (keyboard-shortcuts routes it to "/",
 						// the same destination as this logo).
-						label="Home"
+						label={t("nav.home")}
 						action="jump-graph"
 						side="right"
 					>
 						<Link
 							href="/"
-							aria-label="Home"
+							aria-label={t("nav.home")}
 							className="lh-no-drag flex size-9 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50"
 						>
 							<LhMark className="size-6" />
 						</Link>
 					</Hint>
-					<Hint label="Close sidebar" action="toggle-sidebar">
+					<Hint label={t("nav.closeSidebar")} action="toggle-sidebar">
 						<Button
 							variant="ghost"
 							size="icon"
-							aria-label="Close sidebar"
+							aria-label={t("nav.closeSidebar")}
 							onClick={toggle}
 							className="lh-no-drag"
 						>
@@ -871,30 +947,30 @@ function SessionsSidebar() {
 					<button
 						type="button"
 						data-testid="new-session"
-						title="Teaching"
+						title={t("nav.newTeach")}
 						onClick={() => void newSession()}
-						className="flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="lh-label-zh-auto flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						<PlusIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">Teaching</span>
+						<span className="min-w-0 truncate">{t("nav.newTeach")}</span>
 						<span className="sr-only">create a new teaching session</span>
 					</button>
 					<button
 						type="button"
 						data-testid="new-session-practice"
-						title="Practice"
+						title={t("nav.newPractice")}
 						onClick={() => router.push("/chat/new?mode=practice")}
-						className="flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="lh-label-zh-auto flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						<DumbbellIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">Practice</span>
+						<span className="min-w-0 truncate">{t("nav.newPractice")}</span>
 						<span className="sr-only">create a new practice session</span>
 					</button>
 				</PluginSidebarActions>
 
 				<div className="mx-3 mb-2 flex items-center gap-2">
-					<span className="text-xs uppercase tracking-widest text-muted-foreground/70">Sessions</span>
-					<Hint label="Search sessions" action="sessions-search" side="bottom">
+					<span className="lh-label-zh-auto text-xs uppercase tracking-widest text-muted-foreground/70">{t("nav.sessions")}</span>
+					<Hint label={t("nav.searchSessions")} action="sessions-search" side="bottom">
 					<span className="relative flex-1">
 						<Input
 							ref={searchRef}
@@ -946,18 +1022,30 @@ function SessionsSidebar() {
 									e.currentTarget.blur();
 								}
 							}}
-							placeholder="Search…"
-							aria-label="Search sessions"
+							placeholder={t("nav.searchPlaceholder")}
+							aria-label={t("nav.searchSessions")}
 							className="h-6 rounded-sm border-border bg-background pl-6 text-xs placeholder:text-muted-foreground/60"
 						/>
 						<SearchIcon className="pointer-events-none absolute left-1.5 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/70" />
 					</span>
 					</Hint>
-					{organization && (
-						<Hint label="Add folder" side="bottom">
+					{useCourseTree ? (
+						<Hint label={t("course.newCourse")} side="bottom">
 							<button
 								type="button"
-								aria-label="Add folder"
+								aria-label={t("course.newCourse")}
+								data-testid="sidebar-add-folder"
+								onClick={() => setCreatingCourse((v) => !v)}
+								className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							>
+								<FolderPlusIcon className="size-3.5" />
+							</button>
+						</Hint>
+					) : organization && (
+						<Hint label={t("nav.addFolder")} side="bottom">
+							<button
+								type="button"
+								aria-label={t("nav.addFolder")}
 								data-testid="sidebar-add-folder"
 								onClick={() => setCreatingFolder({ parentId: null })}
 								className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -984,13 +1072,13 @@ function SessionsSidebar() {
 							data-testid={`kind-filter-${f}`}
 							onClick={() => setFilter(f)}
 							className={cn(
-								"flex-1 rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider transition-colors",
+								"lh-label-zh-auto flex-1 rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider transition-colors",
 								kindFilter === f
 									? "bg-accent text-foreground"
 									: "text-muted-foreground hover:text-foreground",
 							)}
 						>
-							{f === "teach" ? "Teaching" : f === "all" ? "All" : "Practice"}
+							{f === "teach" ? t("nav.filter.teach") : f === "all" ? t("nav.filter.all") : t("nav.filter.practice")}
 						</button>
 					))}
 				</div>
@@ -1005,28 +1093,59 @@ function SessionsSidebar() {
 
 				{/* The bar overlays the rows (owner polish round): rules and
 				    highlights run to the edge; it shows while scrolling/hovering. */}
-				<OverlayScrollArea scrollRef={listRef} data-testid="session-list" className="flex flex-col" {...folderDrop.containerProps}>
-					{(creatingFolder?.parentId === null || (rows !== null && rows.length > 0)) && (
-						<div data-testid="session-rows">
-							{creatingFolder?.parentId === null && (
-								<NewFolderRow depth={0} compact={compactSessionList} onDone={() => setCreatingFolder(null)}
-									onCreate={(name) => changeFolders({ action: "create-folder", name, parentId: null })} />
+				<OverlayScrollArea scrollRef={listRef} data-testid="session-list" className="flex flex-col" {...(useCourseTree ? {} : folderDrop.containerProps)}>
+					{useCourseTree ? (
+						<CourseTree
+							courses={courses}
+							chats={kindFilteredChats}
+							preset={features.studyPreset}
+							feynmanEnabled={features.feynmanDock}
+							query={query}
+							compact={compactSessionList}
+							creatingCourse={creatingCourse}
+							onCloseCreateCourse={() => setCreatingCourse(false)}
+							activeChatId={activeChatId}
+							kbdChatId={kbdId}
+							renamingId={renamingId}
+							onCommitRenameChat={(id, next) => void commitRename(id, next)}
+							onCancelRenameChat={() => setRenamingId(null)}
+							onOpenChat={(chatId) => {
+								setKbdIndex(null);
+								router.push(`/chat/${chatId}`);
+							}}
+							onOpenNewSection={(courseId, courseType) => {
+								const spec = getCourseModeSpec(courseType);
+								const modeParam = spec.underlyingKind === "practice" ? "&mode=practice" : "";
+								router.push(`/chat/new?courseId=${encodeURIComponent(courseId)}&courseType=${encodeURIComponent(courseType)}${modeParam}`);
+							}}
+							onContextMenu={openContext}
+							onCoursesChanged={() => void refresh()}
+						/>
+					) : (
+						<>
+							{(creatingFolder?.parentId === null || (rows !== null && rows.length > 0)) && (
+								<div data-testid="session-rows">
+									{creatingFolder?.parentId === null && (
+										<NewFolderRow depth={0} compact={compactSessionList} onDone={() => setCreatingFolder(null)}
+											onCreate={(name) => changeFolders({ action: "create-folder", name, parentId: null })} />
+									)}
+									{renderTree(tree ?? [], 0)}
+								</div>
 							)}
-							{renderTree(tree ?? [], 0)}
-						</div>
-					)}
-					{rows === null ? (
-						<div className="px-4 py-4 text-xs text-muted-foreground">Loading…</div>
-					) : rows.length === 0 && (
-						<div className="px-4 py-4 text-xs text-muted-foreground">
-							{query.trim() ? "No sessions match." : "No sessions yet."}
-						</div>
-					)}
-					{/* Empty space below the list: drop here to move out of all folders. */}
-					{organization && (
-						<div data-testid="sidebar-root-drop" aria-label="Move outside folders" data-drop-active={folderDrop.dropTarget === null}
-							className={cn("min-h-16 flex-1 transition-colors", folderDrop.dropTarget === null && "bg-accent/30")}
-							{...folderDrop.dropProps(null)} />
+							{rows === null ? (
+								<div className="px-4 py-4 text-xs text-muted-foreground">{t("course.loading")}</div>
+							) : rows.length === 0 && (
+								<div className="px-4 py-4 text-xs text-muted-foreground">
+									{query.trim() ? t("course.noMatch") : t("course.noSessions")}
+								</div>
+							)}
+							{/* Empty space below the list: drop here to move out of all folders. */}
+							{organization && (
+								<div data-testid="sidebar-root-drop" aria-label="Move outside folders" data-drop-active={folderDrop.dropTarget === null}
+									className={cn("min-h-16 flex-1 transition-colors", folderDrop.dropTarget === null && "bg-accent/30")}
+									{...folderDrop.dropProps(null)} />
+							)}
+						</>
 					)}
 				</OverlayScrollArea>
 
@@ -1037,21 +1156,20 @@ function SessionsSidebar() {
 					    learner opted out (no ambient signal, user decision). */}
 					<ActivitySection />
 
-					{/* Settings entry (settings-app wave): same row language as
-					    New session — quiet, bottom-pinned, opens the centered
-					    dialog (also mod+, in the keyboard registry). */}
-					<div className="px-3 pb-3 pt-1">
-						<Hint label="Settings" action="open-settings" side="right">
+					{/* Settings entry + Sun/Moon light-dark switcher */}
+					<div className="flex items-center justify-between gap-2 px-3 pb-3 pt-1">
+						<Hint label={t("nav.settings")} action="open-settings" side="right">
 							<button
 								type="button"
 								onClick={() => openSettings()}
 								data-testid="settings-entry"
-								className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+								className="lh-label-zh-auto flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 							>
 								<SettingsIcon className="size-3" />
-								Settings
+								{t("nav.settings")}
 							</button>
 						</Hint>
+						<ThemeModeToggle />
 					</div>
 				</div>
 
@@ -1081,8 +1199,65 @@ function SessionsSidebar() {
 							}}
 							className="flex items-center rounded-lg px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-accent"
 						>
-							Rename
+							{t("nav.rename")}
 						</button>
+						{featuresMounted && (
+							<>
+								<button
+									type="button"
+									data-testid="ctx-move-course"
+									onClick={() => setCtxSubmenu((v) => (v === "move" ? null : "move"))}
+									className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-accent"
+								>
+									<span>{t("nav.moveToCourse")}</span>
+									<ChevronRightIcon className={cn("size-3 opacity-70 transition-transform", ctxSubmenu === "move" && "rotate-90")} />
+								</button>
+								{ctxSubmenu === "move" && (
+									<div className="ml-2 flex max-h-36 flex-col gap-0.5 overflow-y-auto border-l border-border/60 pl-1.5">
+										{(courses ?? []).map((course) => (
+											<button
+												key={course.id}
+												type="button"
+												onClick={() => void patchChatCourse(ctxChatId, { courseId: course.id })}
+												className="truncate rounded-md px-2 py-1 text-left text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+											>
+												{course.name}
+											</button>
+										))}
+										<button
+											type="button"
+											onClick={() => void patchChatCourse(ctxChatId, { courseId: null })}
+											className="truncate rounded-md px-2 py-1 text-left text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+										>
+											{t("course.removeFromCourse")}
+										</button>
+									</div>
+								)}
+								<button
+									type="button"
+									data-testid="ctx-change-type"
+									onClick={() => setCtxSubmenu((v) => (v === "type" ? null : "type"))}
+									className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-accent"
+								>
+									<span>{t("course.changeType")}</span>
+									<ChevronRightIcon className={cn("size-3 opacity-70 transition-transform", ctxSubmenu === "type" && "rotate-90")} />
+								</button>
+								{ctxSubmenu === "type" && (
+									<div className="ml-2 flex flex-col gap-0.5 border-l border-border/60 pl-1.5">
+										{ORDERED_COURSE_MODES.map((spec) => (
+											<button
+												key={spec.type}
+												type="button"
+												onClick={() => void patchChatCourse(ctxChatId, { courseType: spec.type })}
+												className="rounded-md px-2 py-1 text-left text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+											>
+												{t(`courseType.${spec.type}` as MessageKey)}
+											</button>
+										))}
+									</div>
+								)}
+							</>
+						)}
 						{/* Export as Markdown (owner, release polish 2026-10-06): the
 					    session-markdown engine's user-facing debut — same-origin
 						    anchor download; the route's Content-Disposition names the
@@ -1103,7 +1278,7 @@ function SessionsSidebar() {
 							}}
 							className="flex items-center rounded-lg px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-accent"
 						>
-							Export as Markdown…
+							{t("nav.exportMd")}
 						</button>
 						<button
 							type="button"
@@ -1115,7 +1290,7 @@ function SessionsSidebar() {
 							}}
 							className="flex items-center rounded-lg px-2.5 py-1.5 text-left text-muted-foreground/80 transition-colors hover:bg-accent hover:text-foreground"
 						>
-							Delete…
+							{t("nav.delete")}
 						</button>
 						<div className="my-0.5 border-t border-border/60" aria-hidden="true" />
 						<CoverageMenuBlock chatId={ctxChatId} />
@@ -1138,7 +1313,7 @@ function SessionsSidebar() {
 							onClick={() => { setRenamingFolderId(ctxFolderId); setCtxFolderId(null); }}
 							className="flex items-center rounded-lg px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-accent"
 						>
-							Rename
+							{t("nav.rename")}
 						</button>
 						<button
 							type="button"
@@ -1152,7 +1327,7 @@ function SessionsSidebar() {
 							}}
 							className="flex items-center rounded-lg px-2.5 py-1.5 text-left text-foreground transition-colors hover:bg-accent"
 						>
-							New subfolder
+							{t("nav.newSubfolder")}
 						</button>
 						<button
 							type="button"
@@ -1160,7 +1335,7 @@ function SessionsSidebar() {
 							onClick={() => deleteFolder(ctxFolderId)}
 							className="flex items-center rounded-lg px-2.5 py-1.5 text-left text-muted-foreground/80 transition-colors hover:bg-accent hover:text-foreground"
 						>
-							Delete
+							{t("nav.deleteFolder")}
 						</button>
 					</MenuShell>
 				)}
@@ -1195,6 +1370,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 			<InteractionLayersProvider><SettingsDialogProvider>
 				<SessionsSidebar />
 				<FilePathDropZone className="relative isolate min-w-0 flex-1" onContentRoot={setContentRoot}>{children}</FilePathDropZone>
+				<RightShelf />
 				{/* The single document-level keydown listener (keyboard wave A) —
 				    after the content in the tree, but it's window-level so order only
 				    matters for the events it dispatches, never for DOM priority. */}

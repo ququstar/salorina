@@ -9,6 +9,7 @@ import { useSessionMermaid } from "@/components/session-overlay";
 import { downloadFile } from "@/components/artifacts/download";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { SvgImage } from "@/components/artifacts/svg-image";
+import { AssetSaveButton, useAssetDragProps, useAutoSaveAsset } from "@/components/right-shelf/asset-save-button";
 import { embedLearnerImage, type ArtifactPartProps, type VisualResult } from "@/src/core";
 import { useImageSnapshot } from "./use-image-snapshot";
 
@@ -71,6 +72,15 @@ export function VisualOutputCard({
 			body: JSON.stringify({ input: { messageId, inverted: next } }),
 		}).catch(() => {});
 	};
+	const assetPayload = {
+		kind: "visual" as const,
+		title: result?.notes?.trim() ? result.notes.trim().slice(0, 60) : "Figure",
+		format: "svg" as const,
+		content: svg,
+		...(actions?.chatId ? { chatId: actions.chatId } : {}),
+	};
+	const dragProps = useAssetDragProps(assetPayload);
+	useAutoSaveAsset(svg ? assetPayload : null, messageId ? `visual:${messageId}` : undefined);
 	const natural = result && typeof result.svg === "string" ? svgNaturalWidth(result.svg) : null;
 	if (!result || typeof result.svg !== "string") {
 		return (
@@ -109,6 +119,7 @@ export function VisualOutputCard({
 					: "my-4 w-full"
 			}
 			data-testid="visual-card"
+			{...dragProps}
 		>
 			{/* Ordinary figures keep their natural-width/full-width sizing law.
 			   Learner-image annotations use intrinsic auto sizing with a 60vh cap;
@@ -153,6 +164,7 @@ export function VisualOutputCard({
 							discIcon={<InvertDiscIcon className="size-3" />}
 						/>
 					)}
+					<AssetSaveButton payload={assetPayload} />
 					<button
 						type="button"
 						aria-label="Download figure as SVG"

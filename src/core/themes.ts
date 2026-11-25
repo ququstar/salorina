@@ -203,6 +203,21 @@ export const BUILTIN_THEMES: readonly Theme[] = [
 		accent: "#61afef", bold: "#c882e7", italic: "#a3b8ef", code: "#e7c787",
 		error: "#e06c75", success: "#98c379", warning: "#e7c787",
 	}),
+	builtin("SaltLamp × Colorina", "dark", {
+		background: "#0E1017", surface: "#141822", border: "#232836", text: "#C4CCD9", textMuted: "#7A849C",
+		accent: "#7FA8FF", bold: "#9AB8FF", italic: "#72CBE8", code: "#C29DF2",
+		error: "#DF7C95", success: "#73C0A2", warning: "#D9A86C",
+	}),
+	builtin("Mist Slate", "dark", {
+		background: "#161920", surface: "#1D212B", border: "#2B3140", text: "#D8DEE9", textMuted: "#7E8899",
+		accent: "#73B8D8", bold: "#E6C17A", italic: "#B49CE6", code: "#80C4A2",
+		error: "#D97B82", success: "#7DC299", warning: "#DFAD6B",
+	}),
+	builtin("Sage Paper", "light", {
+		background: "#F3F1EA", surface: "#ECE9DF", border: "#D8D3C5", text: "#2B303A", textMuted: "#727885",
+		accent: "#3B7A8C", bold: "#9E5A38", italic: "#6E5A9E", code: "#2F6E53",
+		error: "#B84A52", success: "#3A7D5C", warning: "#A8742A",
+	}),
 ];
 
 /** The app's original dark palette, and the fallback for a missing id. */

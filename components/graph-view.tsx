@@ -69,6 +69,7 @@ import { GraphFolderFilterControl, useGraphFolderSelection } from "@/components/
 import { useSourceDirectory } from "@/components/source-directory";
 import { NotesImportControl, NotesImportErrors, NotesImportNotices, useNotesImport } from "@/components/notes-import.tsx";
 import { PluginGraphActions } from "@/components/plugin-chrome";
+import { RightShelfToggle } from "@/components/right-shelf/right-shelf";
 import { SettingsSlider as SettingSlider } from "@/components/settings/controls";
 import Link from "next/link";
 import { FileTextIcon, ListTreeIcon, Loader2Icon, SearchIcon, SettingsIcon, WaypointsIcon } from "lucide-react";
@@ -1636,6 +1637,7 @@ export function GraphView({
 					changeSettings={changeSettings}
 					onOpenChains={() => setChainsOpen(true)}
 				/>
+				<RightShelfToggle />
 			</div>
 
 			<NotesImportErrors errors={notesImport.errors} />

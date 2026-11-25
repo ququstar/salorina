@@ -1,6 +1,6 @@
 import { NewSession } from "@/components/new-session";
-import { readSettingsRecord } from "@/src/server";
-import { slotsConfigured } from "@/src/core";
+import { getCourse, readSettingsRecord } from "@/src/server";
+import { isCourseType, slotsConfigured } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +18,18 @@ export const dynamic = "force-dynamic";
 export default async function NewSessionPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ mode?: string }>;
+	searchParams: Promise<{ mode?: string; courseId?: string; courseType?: string }>;
 }) {
-	const { mode } = await searchParams;
+	const { mode, courseId, courseType } = await searchParams;
+	const validCourse = courseId ? getCourse(courseId) : null;
+	const validCourseType = isCourseType(courseType) ? courseType : undefined;
 	return (
 		<NewSession
 			initialConfigured={slotsConfigured(readSettingsRecord()?.models)}
 			mode={mode === "practice" ? "practice" : "teach"}
+			courseId={validCourse?.id}
+			courseName={validCourse?.name}
+			courseType={validCourseType}
 		/>
 	);
 }

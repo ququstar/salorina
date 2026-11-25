@@ -24,6 +24,7 @@ export type KeyAction =
 	| "open-model-picker"
 	| "cycle-thinking"
 	| "toggle-sidebar"
+	| "toggle-right-shelf"
 	| "sessions-search"
 	| "jump-graph"
 	| "new-session"
@@ -61,6 +62,7 @@ export const KEYBOARD_ACTIONS: readonly KeyActionDef[] = [
 	{ id: "open-model-picker", label: "Model selector", scope: "global", binding: "mod+k" },
 	{ id: "cycle-thinking", label: "Cycle thinking level", scope: "global", binding: "shift+tab" },
 	{ id: "toggle-sidebar", label: "Toggle sessions sidebar", scope: "global", binding: "mod+b" },
+	{ id: "toggle-right-shelf", label: "Toggle right shelf", scope: "global", binding: "mod+shift+b" },
 	{ id: "sessions-search", label: "Search sessions", scope: "global", binding: "mod+shift+f" },
 	// (The Alt+↑/↓/↵ session cycle was RETIRED, owner 2026-10-10: barely
 	// used, felt laggy. Session navigation lives IN the search now — ↑/↓

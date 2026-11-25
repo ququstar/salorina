@@ -70,6 +70,7 @@ describe("presets", () => {
 		assert.deepEqual([...ids], [
 			"default", "catppuccin-latte", "catppuccin-frappe", "catppuccin-macchiato", "catppuccin-mocha",
 			"rose-pine", "rose-pine-dawn", "gruvbox-dark", "ivory", "pastel", "nvchad-onedark",
+			"saltlamp-colorina", "mist-slate", "sage-paper",
 		]);
 	});
 

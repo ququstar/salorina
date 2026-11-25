@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2Icon, MicIcon } from "lucide-react";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { Hint } from "@/components/ui/hint";
+import { useFeatures } from "@/components/features-provider";
+import { useLocale } from "@/lib/i18n/locale-context";
 import { deepgramListenUrl, type DictationLanguage } from "@/src/core";
 import { useDictationLanguage } from "@/components/dictation-preference";
 import { setDictationActive } from "@/components/dictation-state";
@@ -529,12 +531,12 @@ export function useDictation({ append, destination = "primary", disabled = false
 						})
 						.catch(() => {
 							if (gen === genRef.current) {
-								setError("Deepgram reconnect failed");
+								setError("语音听写重连失败，请稍后重试");
 								cleanup();
 							}
 						});
 				} else {
-					setError(`Deepgram connection lost (${ev.code})`);
+					setError("语音听写连接已断开，请点击重试");
 					cleanup();
 				}
 			});
@@ -817,18 +819,45 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 		return () => ro.disconnect();
 	}, [active]);
 
+	const { features, mounted: featuresMounted } = useFeatures();
+	const { t } = useLocale();
+	const [health, setHealth] = useState<{ available: boolean; mode: "local" | "cloud" | "none"; reason?: string } | null>(null);
+	const probeHealth = useCallback(async () => {
+		try {
+			const res = await fetch("/api/stt/health", { cache: "no-store" });
+			if (res.ok) {
+				const data = (await res.json()) as { available: boolean; mode: "local" | "cloud" | "none"; reason?: string };
+				setHealth(data);
+			}
+		} catch {
+			/* ignore transient health probe failure */
+		}
+	}, []);
+	useEffect(() => {
+		if (!featuresMounted || !features.dictation) return;
+		void probeHealth();
+	}, [featuresMounted, features.dictation, probeHealth]);
+
+	if (featuresMounted && !features.dictation) return null;
+
 	if (!active) {
+		const localUnavailable = health !== null && !health.available && health.mode !== "cloud";
+		const idleLabel = localUnavailable
+			? health.reason ?? t("dictation.unavailable")
+			: error ?? "Dictate";
 		return (
 			<Hint
 				// The error line truncates in the button; its tooltip reveals it.
-				label={error ?? "Dictate"}
-				action={error ? undefined : "toggle-dictation"}
+				label={idleLabel}
+				action={error || localUnavailable ? undefined : "toggle-dictation"}
 				side="top"
 			>
 				<button
 					type="button"
 					onClick={() => {
-						if (keyless) {
+						if (localUnavailable) {
+							void probeHealth();
+						} else if (keyless && health?.mode === "cloud") {
 							clearError();
 							openSettings("keys", DEEPGRAM_KEY_ID);
 						} else {
@@ -836,12 +865,16 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 						}
 					}}
 					disabled={disabled || blocked}
-					aria-label={error ? `Dictation failed: ${error}` : "Start dictation"}
+					aria-label={localUnavailable ? idleLabel : error ? `Dictation failed: ${error}` : "Start dictation"}
 					data-testid="dictation-toggle"
-					className="flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground/70 shadow-lg backdrop-blur transition-colors hover:border-border hover:text-muted-foreground"
+					className={`flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs shadow-lg backdrop-blur transition-colors ${
+						localUnavailable
+							? "cursor-pointer text-muted-foreground/45 hover:border-border/70"
+							: "text-muted-foreground/70 hover:border-border hover:text-muted-foreground"
+					}`}
 				>
 					<MicIcon className="size-3.5" />
-					<span className="max-w-full truncate">{error ?? "Dictate"}</span>
+					<span className="max-w-full truncate">{idleLabel}</span>
 				</button>
 			</Hint>
 		);

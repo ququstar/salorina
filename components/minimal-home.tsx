@@ -23,6 +23,7 @@ import { ListTreeIcon } from "lucide-react";
 import { ChainTableOverlay } from "@/components/chain-table.tsx";
 import { GraphCostControl } from "@/components/graph-view.tsx";
 import { NotesImportControl, NotesImportErrors, NotesImportNotices, useNotesImport } from "@/components/notes-import.tsx";
+import { RightShelfToggle } from "@/components/right-shelf/right-shelf";
 import { Hint } from "@/components/ui/hint";
 import type { ChatSummary, GraphCostSummary, GraphSnapshot } from "@/src/core";
 
@@ -170,6 +171,7 @@ export function MinimalHome({
 						</Hint>
 					</div>
 					<NotesImportControl importing={importing} onImportFiles={onImportFiles} />
+					<RightShelfToggle />
 				</div>
 				<NotesImportErrors errors={notesImport.errors} />
 				<NotesImportNotices notices={notesImport.notices} />

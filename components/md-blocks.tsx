@@ -44,6 +44,9 @@ import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { chartSize, useSessionMermaid } from "@/components/session-overlay";
 import { Hint } from "@/components/ui/hint";
 import { BUILTIN_MERMAID_LANGUAGE, PluginCodeBlock } from "@/components/plugin-renderers";
+import { useFeatures } from "@/components/features-provider";
+import { useRightShelf } from "@/components/right-shelf/right-shelf-context";
+import { isHttpExternalUrl } from "@/lib/citation-guard";
 
 /** Local rendering profile for host-mounted, display-only Markdown. Ordinary
  * transcript rendering (including SSR/static Streamdown) stays interactive. */
@@ -477,7 +480,32 @@ export function MarkdownStrong(props: ComponentProps<"strong"> & ExtraProps) {
 	);
 }
 
+export function MarkdownLink(props: ComponentProps<"a"> & ExtraProps) {
+	const { href, onClick, children, node, ...rest } = props;
+	const displayOnly = useContext(MarkdownDisplayOnlyContext);
+	const { features } = useFeatures();
+	const { enabled, openCitation } = useRightShelf();
+	const intercept = !displayOnly && enabled && features.citationSidebar && typeof href === "string" && isHttpExternalUrl(href);
+	return (
+		<a
+			href={href}
+			target="_blank"
+			rel="noopener noreferrer"
+			onClick={(e) => {
+				onClick?.(e);
+				if (e.defaultPrevented || !intercept || !href) return;
+				e.preventDefault();
+				openCitation(href);
+			}}
+			{...rest}
+		>
+			{children}
+		</a>
+	);
+}
+
 export const mdComponents = {
+	a: MarkdownLink,
 	code: MarkdownCode,
 	table: MarkdownTable,
 	span: MathDisplay,

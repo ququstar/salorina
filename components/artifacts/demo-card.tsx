@@ -7,6 +7,7 @@ import { InvertDiscIcon } from "@/components/artifacts/invert-disc";
 import { ChatActionsContext } from "@/components/chat";
 import { downloadFile, slugFilename } from "@/components/artifacts/download";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
+import { AssetSaveButton, useAssetDragProps, useAutoSaveAsset } from "@/components/right-shelf/asset-save-button";
 import type { ArtifactPartProps, DemoResult } from "@/src/core";
 
 /**
@@ -169,8 +170,21 @@ function DemoFrame({
 		return () => window.removeEventListener("message", onMessage);
 	}, []);
 
+	const assetPayload = useMemo(
+		() => ({
+			kind: "demo" as const,
+			title,
+			format: "html" as const,
+			content: html,
+			...(actions?.chatId ? { chatId: actions.chatId } : {}),
+		}),
+		[title, html, actions?.chatId],
+	);
+	const dragProps = useAssetDragProps(assetPayload);
+	useAutoSaveAsset(html ? assetPayload : null, messageId ? `demo:${messageId}` : undefined);
+
 	return (
-		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="demo-card">
+		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="demo-card" {...dragProps}>
 			{/* Caption header (owner, 2026-10-07): kind label + title in the
 			   label's size/tracking (title normal-case, foreground) — the
 			   figure card's grammar plus a name. Switch + download far right. */}
@@ -189,6 +203,7 @@ function DemoFrame({
 						title="Invert colors"
 						discIcon={<InvertDiscIcon className="size-3" />}
 					/>
+					<AssetSaveButton payload={assetPayload} />
 					<button
 						type="button"
 						aria-label="Download demo as HTML"
