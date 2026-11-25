@@ -43,7 +43,16 @@ const path = require("node:path");
 // renderer owns the number; this is the IPC widen target).
 const SIDEBAR_AUTOCLOSE = 928;
 
-const PRODUCT_NAME = "LearnHarness";
+// Salt fork (2026-11-25): the app name must be UNIQUE against the upstream
+// build. Upstream hardcodes "LearnHarness", which makes app.getName() the
+// key for BOTH the single-instance lock and the userData directory — so the
+// fork, installed next to the real thing, shared its data folder (each app
+// reading and rewriting the other's sessions) and lost the lock race against
+// a running upstream instance (boot → requestSingleInstanceLock fails →
+// app.quit() → exit 0, no window, no error). Matching electron-builder's
+// productName gives the fork its own lock key and its own
+// %APPDATA%\LearnHarness Salt.
+const PRODUCT_NAME = "LearnHarness Salt";
 
 // APP NAME → userData (owner, 2026-10-10): the Application Support dir is
 // exactly "LearnHarness" in dev AND packaged. Packaged Electron would

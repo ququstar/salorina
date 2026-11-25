@@ -41,12 +41,24 @@ if (exists(path.join(ROOT, "public"))) {
 	copyTree(path.join(ROOT, "public"), path.join(STANDALONE, "public"));
 }
 
-// 2) Safety: the repo's real data/ must NEVER ride along in the bundle.
+// 2) Safety: the repo's real LEARNER data must never ride along in the
+// bundle. Deliberately a per-entry allow-list rather than "no data/ at all"
+// (salt fork, 2026-11-25): data/prompts/ is SHIPPED APPLICATION CONTENT —
+// the prompt-template overrides the app reads at boot — so a blanket refusal
+// fails every build on a directory that is supposed to be there. Everything
+// else under data/ (chats, graph, courses, assets, debug, …) is the learner's
+// own state and refuses loudly.
 const leakedData = path.join(STANDALONE, "data");
 if (exists(leakedData)) {
-	console.error("[build-server] REFUSING: standalone contains a data/ directory — repo session data would ship in the app.");
-	console.error("             Check outputFileTracingExcludes in next.config.ts.");
-	process.exit(1);
+	const SHIPPABLE_DATA = new Set(["prompts"]);
+	const leakedEntries = fs.readdirSync(leakedData).filter((name) => !SHIPPABLE_DATA.has(name));
+	if (leakedEntries.length > 0) {
+		console.error(
+			`[build-server] REFUSING: standalone data/ contains learner state: ${leakedEntries.join(", ")}`,
+		);
+		console.error("             Check outputFileTracingExcludes in next.config.ts.");
+		process.exit(1);
+	}
 }
 
 // 2b) Safety: the repo's dev SECRETS must never ride along either — the

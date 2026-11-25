@@ -10,6 +10,12 @@
 #     the login keychain; notary credentials in the LH_NOTARY keychain
 #     profile; the profile + team env vars are baked into desktop:dist).
 appId: com.learnharness.salt
+# Salt fork (2026-11-25): electron-builder's default is maximum (7z -mx=9),
+# a single-threaded LZMA2 pass over ~585 MB — five to ten minutes of one core
+# per build. That trade is for GitHub Releases download budgets; this fork
+# ships by USB stick and by hand, where ~30 extra MB costs nothing and ten
+# minutes costs the whole debugging loop.
+compression: normal
 productName: LearnHarness Salt
 directories:
   output: dist
@@ -168,6 +174,7 @@ win:
 nsis:
   oneClick: true
   perMachine: false
+
 linux:
   icon: build/icon.png
   target:
