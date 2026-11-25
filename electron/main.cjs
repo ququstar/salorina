@@ -67,6 +67,8 @@ const DATA_DIR = () => path.join(app.getPath("userData"), "data");
 // Resolve the saved palette before window creation; renderer reports keep
 // it current after live saves. This helper needs no compiled server bundle.
 const { normalizeAppearance, themeSourceFor, serverDataDir, readAppearance, chromeColors } = require("./appearance-chrome.cjs");
+// Offline dictation (salt fork): starts the bundled Node STT bridge.
+const { startDictation, stopDictation } = require("./dictation.cjs");
 let appearance = normalizeAppearance(null);
 
 function applyChrome(win) {
@@ -157,6 +159,8 @@ if (process.argv.includes("--browser-service")) {
 }
 
 let serverProcess = null;
+/** The dictation bridge child (null when not started). */
+let dictationChild = null;
 let chatgpt = null;
 let chatgptChild = null;
 let subscriptions = null;
@@ -286,6 +290,7 @@ function waitUntilUp(url, tries = 150) {
 }
 
 function killServer() {
+	stopDictation(dictationChild);
 	chatgpt?.close();
 	subscriptions?.close();
 	if (!serverProcess) return;
@@ -738,6 +743,10 @@ async function main() {
 		await startServer(new URL(url).port);
 		await waitUntilUp(url);
 		log(`server up: ${url}`);
+		// Offline dictation (salt fork): start the bundled Node bridge after the
+		// server is up. Soft failure — no payload or model means the mic greys
+		// out, never a crash.
+		dictationChild = startDictation({ log });
 	} else {
 		log(`dev mode: ${devUrl} — waiting for server`);
 		const { waitForDevServer } = require("./dev-server-readiness.cjs");

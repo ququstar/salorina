@@ -93,6 +93,13 @@ extraResources:
   # Attribution/license for the bounded local Pi cutoff-selector port.
   - from: docs/compaction-accounting.md
     to: licenses/pi-compaction.md
+  # Offline dictation (salt fork, 2026-11-25): the Node STT bridge ships as
+  # resources/stt/ — server.mjs + its four dependencies + the int8 model.
+  # Built by scripts/prepare-stt-payload.mjs (desktop:dist:win runs it).
+  # Outside the asar on purpose: the sherpa native addon cannot be dlopen'd
+  # from a read-only archive.
+  - from: stt-payload
+    to: stt
   # Copy from the PARENT dir (.next), not .next/standalone itself:
   # electron-builder hard-excludes a copy's root node_modules and the
   # default no-filter pattern is a literal path match (empirically both
