@@ -98,8 +98,18 @@ extraResources:
   # Built by scripts/prepare-stt-payload.mjs (desktop:dist:win runs it).
   # Outside the asar on purpose: the sherpa native addon cannot be dlopen'd
   # from a read-only archive.
-  - from: stt-payload
+  #
+  # NOTE the `from: .` + filtered path, same trick as the .next copy below:
+  # electron-builder hard-excludes a copy's ROOT node_modules, and with
+  # `from: stt-payload` the payload's node_modules IS that root — it silently
+  # vanished (measured: resources/stt had models/ and server.mjs, zero deps,
+  # and the bridge died on "Cannot find module 'ws'"). Copying from the repo
+  # root makes every path start with stt-payload/, which dodges the rule; the
+  # extra directory level is why dictation.cjs points inside stt-payload/.
+  - from: .
     to: stt
+    filter:
+      - "stt-payload/**"
   # Copy from the PARENT dir (.next), not .next/standalone itself:
   # electron-builder hard-excludes a copy's root node_modules and the
   # default no-filter pattern is a literal path match (empirically both

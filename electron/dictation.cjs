@@ -20,7 +20,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 /** Where the packaged payload lives: resources/stt/ */
-const STT_DIR = () => path.join(process.resourcesPath, "stt");
+const STT_DIR = () => path.join(process.resourcesPath, "stt", "stt-payload");
 const MODEL_DIR = () => path.join(STT_DIR(), "models", "whisper-base");
 const SERVER = () => path.join(STT_DIR(), "server.mjs");
 
