@@ -6,6 +6,8 @@ import type { Usage } from "@earendil-works/pi-ai";
 import { PATHS } from "../../config.ts";
 import { APP_IDENTITY, piEngineFor, type PiEngine } from "./models.ts";
 import { effectivePromptSegments } from "./prompt-segments.ts";
+import { courseStrategyText } from "./course-strategy.ts";
+import type { CourseType } from "../core/courses.ts";
 import {
 	askUserQuestionTool,
 	createProberTools,
@@ -112,6 +114,10 @@ export type StepUsageCollector = (usage: Usage) => void;
 export interface AgentBuildOptions {
 	/** Model + stream function — tests inject a scripted faux engine. */
 	engine?: PiEngine;
+	/** The section's class kind (salt fork, contract 7): appends that
+	 *  lesson's stance to the composed instructions. Absent/teach/practice =
+	 *  no appendix (they ARE the base behaviour). */
+	courseType?: CourseType;
 	callPurpose?: { background: boolean };
 	requestCycle?: ChatGPTRequestCycle;
 	/** The initial transcript, as pi messages (the record IS agent state). */
@@ -214,7 +220,14 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 	const composedPrompt = opts.promptSwitches
 		? composeInstructions(kind, opts.promptSwitches)
 		: composedInstructions[kind]!;
-	const builtinPrompt = narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt;
+	// Per-course stance (salt fork, contract 7): the tool trim already removed
+	// the moves that do not fit this lesson; this tells the model WHY, so it
+	// does not spend the turn working around the gap. Empty for teach/practice
+	// — they are the base behaviour.
+	const courseStrategy = courseStrategyText(opts.courseType);
+	const builtinPrompt = [narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt, courseStrategy]
+		.filter(Boolean)
+		.join("\n\n---\n\n");
 	// Bind native read and preserve the kind/model-aware Claude output gate
 	// before resolving additive plugins. Explicit registries remain caller-owned.
 	const builtinTools = [

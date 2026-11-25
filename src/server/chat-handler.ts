@@ -677,6 +677,9 @@ export async function handleChatInput(
 		engine,
 		callPurpose,
 		requestCycle,
+		// The section's class kind (salt fork, contract 7): appends that
+		// lesson's stance to the composed instructions. Absent reads as teach.
+		courseType: record?.courseType,
 		messages: asAgentMessages(agentMessages),
 		validateContext: (messages) => {
 			// This is the SDK's ACTUAL request, after both prepared references
