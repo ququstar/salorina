@@ -24,7 +24,7 @@
  * DNS, so a citation cannot be turned into a probe of loopback/LAN/cloud
  * metadata. Bodies are never read — headers only.
  */
-import { createAddressCheckedAgent, isPublicAddress, safeFetch } from "@/src/agent/tools/safe-fetch.ts";
+import { createAddressCheckedAgent, isPublicAddress, safeFetch } from "@/src/server";
 
 const TIMEOUT_MS = 8000;
 

@@ -1,6 +1,6 @@
 import { compactionInFlight, deleteChatSession, getChat, isTurnRunning, sessionCoverage, sessionCost, stores, turnFailure, type ChatDeleteMode, pluginQuestionAvailabilityOf, reconcilePluginQuestionCompatibility, type QuestionTypeResolver, getPluginQuestionTypeResolver, getPluginHost, pluginProblemAvailabilityOf, type ProblemTypeResolver } from "@/src/server";
 import { pendingPluginQuestionOf, activeProblemOf } from "@/src/core";
-import { isCourseType } from "@/src/core/courses.ts";
+import { isCourseType } from "@/src/core";
 
 /** PATCH /api/chats/:id — course membership and class kind (salt fork,
  *  contract 2). Both fields are patch-shaped: a body that omits one leaves it

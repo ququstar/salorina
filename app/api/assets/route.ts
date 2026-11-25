@@ -13,8 +13,7 @@
  * demos must not ship a hundred HTML documents to draw a grid.
  */
 import { createAsset, listAssets } from "@/src/server";
-import { isAssetFormat, isAssetKind, type AssetKind } from "@/src/core/assets.ts";
-import { isCourseType } from "@/src/core/courses.ts";
+import { isAssetFormat, isAssetKind, isCourseType, type AssetKind } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 

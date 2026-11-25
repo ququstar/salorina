@@ -622,7 +622,7 @@ export const FACTORY_SETTINGS: FactorySettings = {
 	version: CURRENT_SETTINGS_VERSION,
 	agent: { workerRequestConcurrency: 8 },
 	general: { autoUpdate: true },
-	dictation: { language: "en" },
+	dictation: { language: "zh" }, // salt fork: students are Chinese-speaking; the default must not lie
 	features: FEATURES_DEFAULT,
 	appearance: {
 		theme: "default",
