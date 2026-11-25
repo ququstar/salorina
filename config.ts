@@ -28,6 +28,9 @@ export const PATHS = {
 	data: DATA_ROOT,
 	/** Chat sessions (AI SDK UIMessage transcripts, one JSON file per chat). */
 	chats: path.join(/* turbopackIgnore: true */ DATA_ROOT, "chats"),
+	/** Courses (salt fork, contract 2): one JSON file per course, grouping
+	 *  sessions into 课程 → 节. See src/core/courses.ts. */
+	courses: path.join(/* turbopackIgnore: true */ DATA_ROOT, "courses"),
 	graph: path.join(/* turbopackIgnore: true */ DATA_ROOT, "graph"),
 	/** Debug artifacts (env-gated): data/debug/provider-events/<chatId>.jsonl
 	 * raw provider stream recordings (src/agent/provider-events.ts). */

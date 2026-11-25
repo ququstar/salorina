@@ -1,5 +1,36 @@
 import { compactionInFlight, deleteChatSession, getChat, isTurnRunning, sessionCoverage, sessionCost, stores, turnFailure, type ChatDeleteMode, pluginQuestionAvailabilityOf, reconcilePluginQuestionCompatibility, type QuestionTypeResolver, getPluginQuestionTypeResolver, getPluginHost, pluginProblemAvailabilityOf, type ProblemTypeResolver } from "@/src/server";
 import { pendingPluginQuestionOf, activeProblemOf } from "@/src/core";
+import { isCourseType } from "@/src/core/courses.ts";
+
+/** PATCH /api/chats/:id — course membership and class kind (salt fork,
+ *  contract 2). Both fields are patch-shaped: a body that omits one leaves it
+ *  untouched, null clears it, so 「移动到课程…」, 「移出课程」 and 「改课型」 are the
+ *  same call. The record writer lives in the store (setChatCourse) and emits
+ *  chats-changed, which is what makes the rail regroup without a refetch. */
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+	const { id } = await params;
+	if (!getChat(id)) return Response.json({ error: "Not found" }, { status: 404 });
+	const body = (await req.json().catch(() => null)) as { courseId?: unknown; courseType?: unknown } | null;
+	if (!body || typeof body !== "object") {
+		return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+	}
+	const patch: { courseId?: string | null; courseType?: import("@/src/core/courses.ts").CourseType | null } = {};
+	if (body.courseId !== undefined) {
+		if (body.courseId === null) patch.courseId = null;
+		else if (typeof body.courseId === "string" && /^[0-9a-f-]{36}$/i.test(body.courseId)) patch.courseId = body.courseId;
+		else return Response.json({ error: "courseId 不合法" }, { status: 400 });
+	}
+	if (body.courseType !== undefined) {
+		if (body.courseType === null) patch.courseType = null;
+		else if (isCourseType(body.courseType)) patch.courseType = body.courseType;
+		else return Response.json({ error: "courseType 不合法" }, { status: 400 });
+	}
+	if (Object.keys(patch).length === 0) {
+		return Response.json({ error: "没有要改的字段" }, { status: 400 });
+	}
+	const updated = stores.chatStore.setChatCourse(id, patch);
+	return Response.json({ id: updated.id, courseId: updated.courseId ?? null, courseType: updated.courseType ?? null });
+}
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;

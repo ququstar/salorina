@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { PATHS } from "../../config.ts";
 import { emit } from "../core/events.ts";
 import type { ChatStore } from "../core/ports.ts";
+import type { CourseType } from "../core/courses.ts";
 import type { ChatRecord, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "../core/contracts.ts";
 import { CURRENT_CHAT_VERSION } from "../core/contracts.ts";
 import type { LhMessage } from "../core/native-messages.ts";
@@ -34,7 +35,11 @@ function chatFile(id: string): string {
  *  phase, busy, pendingQuestion) is already announced by turn-started /
  *  turn-settled, which the sidebar refetches on. Silence here is law,
  *  not oversight. */
-function createChat(title: string, kind?: "practice"): ChatRecord {
+function createChat(
+	title: string,
+	kind?: "practice",
+	options?: { courseId?: string; courseType?: CourseType },
+): ChatRecord {
 	const now = new Date().toISOString();
 	const record: ChatRecord = {
 		id: `chat_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`,
@@ -45,6 +50,10 @@ function createChat(title: string, kind?: "practice"): ChatRecord {
 		// Practice sessions carry the marker; teach stays ABSENT (absence
 		// reads as teach — pre-practice records never migrate).
 		...(kind === "practice" ? { kind: "practice" as const } : {}),
+		// Course membership (salt fork, contract 2): absent = unclassified,
+		// which the rail groups under 未归类 rather than hiding.
+		...(options?.courseId ? { courseId: options.courseId } : {}),
+		...(options?.courseType ? { courseType: options.courseType } : {}),
 	};
 	fs.mkdirSync(PATHS.chats, { recursive: true });
 	writeChat(record);
@@ -203,6 +212,31 @@ function renameChat(id: string, title: string): ChatRecord {
 	return record;
 }
 
+/** Move a session into or out of a course, and/or set its class kind (salt
+ *  fork, contract 2). `null` clears the field, `undefined` leaves it alone —
+ *  the rail's 「移动到课程…」 and 「移出课程」 are the same call with different
+ *  arguments, and a payload that only renames the kind never touches the
+ *  course. Emits chats-changed because group membership is list shape. */
+function setChatCourse(
+	id: string,
+	patch: { courseId?: string | null; courseType?: CourseType | null },
+): ChatRecord {
+	const record = getChat(id);
+	if (!record) throw new Error(`Chat not found: ${id}`);
+	if (patch.courseId !== undefined) {
+		if (patch.courseId === null || patch.courseId === "") delete record.courseId;
+		else record.courseId = patch.courseId;
+	}
+	if (patch.courseType !== undefined) {
+		if (patch.courseType === null) delete record.courseType;
+		else record.courseType = patch.courseType;
+	}
+	record.updatedAt = new Date().toISOString();
+	writeChat(record);
+	emit("chats-changed", {});
+	return record;
+}
+
 /** Delete the session record file entirely (session-deletion wave 6,
  *  owner 2026-09-22). False when the id is unknown — the route turns that
  *  into a 404. The record's graph traces and jobs are the route's
@@ -252,6 +286,7 @@ export const chatStore: ChatStore = {
 	saveTree,
 	saveSettings,
 	renameChat,
+	setChatCourse,
 	deleteChat,
 	appendTurnUsage,
 	appendExtractionUsage,
