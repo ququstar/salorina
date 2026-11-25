@@ -33,6 +33,7 @@ import { fileAccessPolicy } from "./file-access.ts";
 import { collectToolCallIds } from "./pi/call-ids.ts";
 import { providerEventNote } from "../agent/provider-events.ts";
 import { effectiveSettings, stores } from "./stores.ts";
+import { courseContinuityForChat } from "./continuity.ts";
 import { getPluginAgentContributions, getPluginHost } from "./plugins.ts";
 import { preparePluginQuestionSubmission, reconcilePluginQuestionCompatibility, type QuestionTypeResolver } from "./plugin-questions.ts";
 import { searchAvailable, searchProvider } from "./search.ts";
@@ -680,6 +681,11 @@ export async function handleChatInput(
 		// The section's class kind (salt fork, contract 7): appends that
 		// lesson's stance to the composed instructions. Absent reads as teach.
 		courseType: record?.courseType,
+		courseContinuity: courseContinuityForChat({
+			currentChatId: chatId,
+			courseId: record?.courseId,
+			enabled: effective.features.sessionContinuity,
+		}),
 		messages: asAgentMessages(agentMessages),
 		validateContext: (messages) => {
 			// This is the SDK's ACTUAL request, after both prepared references

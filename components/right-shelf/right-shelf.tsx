@@ -70,6 +70,16 @@ export function RightShelf() {
 
 	const [assets, setAssets] = useState<AssetListItem[]>([]);
 	const [loading, setLoading] = useState(false);
+	const [reviewItems, setReviewItems] = useState<Array<{
+		id: string;
+		source: "practice" | "quiz" | "deck";
+		prompt: string;
+		hint?: string;
+		severity: "urgent" | "fuzzy";
+		chatId: string;
+		chatTitle: string;
+	}>>([]);
+	const [reviewLoading, setReviewLoading] = useState(false);
 	const [kindFilter, setKindFilter] = useState<AssetKind | "all">("all");
 	const [dropActive, setDropActive] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
@@ -105,6 +115,27 @@ export function RightShelf() {
 	useEffect(() => {
 		void fetchAssets();
 	}, [fetchAssets, assetsRevision]);
+
+	const fetchReviewQueue = useCallback(async () => {
+		if (!open || activeTab !== "review-desk") return;
+		setReviewLoading(true);
+		try {
+			const qs = currentCourseId ? `?courseId=${encodeURIComponent(currentCourseId)}` : "";
+			const res = await fetch(`/api/review${qs}`, { cache: "no-store" });
+			if (res.ok) {
+				const data = (await res.json()) as { items?: typeof reviewItems };
+				setReviewItems(data.items ?? []);
+			}
+		} catch {
+			/* keep previous snapshot */
+		} finally {
+			setReviewLoading(false);
+		}
+	}, [open, activeTab, currentCourseId]);
+
+	useEffect(() => {
+		void fetchReviewQueue();
+	}, [fetchReviewQueue, assetsRevision]);
 
 	const handleDropPayload = useCallback(
 		async (e: DragEvent) => {
@@ -298,16 +329,70 @@ export function RightShelf() {
 								</button>
 							</div>
 						) : activeTab === "review-desk" ? (
-							<div className="px-3 py-4 text-xs text-muted-foreground">
-								<p>{t("shelf.reviewEmpty")}</p>
-								<button
-									type="button"
-									onClick={() => router.push("/chat/new?mode=practice&courseType=review")}
-									className="mt-3 cursor-pointer rounded-md border border-border px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-accent"
-								>
-									{t("courseType.review")}
-								</button>
-							</div>
+							reviewLoading ? (
+								<div className="px-3 py-4 text-xs text-muted-foreground">{t("course.loading")}</div>
+							) : reviewItems.length === 0 ? (
+								<div className="px-3 py-4 text-xs text-muted-foreground">
+									<p>{t("shelf.reviewEmpty")}</p>
+									<button
+										type="button"
+										onClick={() =>
+											router.push(
+												`/chat/new?courseType=review${currentCourseId ? `&courseId=${encodeURIComponent(currentCourseId)}` : ""}`,
+											)
+										}
+										className="mt-3 cursor-pointer rounded-md border border-border px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-accent"
+									>
+										{t("shelf.reviewStart")}
+									</button>
+								</div>
+							) : (
+								<div className="flex flex-col" data-testid="review-desk-list">
+									<div className="flex items-center justify-between gap-2 border-b border-border/50 px-3 py-2 text-xs text-muted-foreground">
+										<span>{t("shelf.reviewCount", { count: reviewItems.length })}</span>
+										<button
+											type="button"
+											onClick={() =>
+												router.push(
+													`/chat/new?courseType=review${currentCourseId ? `&courseId=${encodeURIComponent(currentCourseId)}` : ""}`,
+												)
+											}
+											className="cursor-pointer rounded-sm px-1.5 py-0.5 text-foreground transition-colors hover:bg-accent"
+										>
+											{t("shelf.reviewStart")}
+										</button>
+									</div>
+									{reviewItems.map((item) => (
+										<button
+											key={item.id}
+											type="button"
+											title={t("shelf.reviewOpenChat")}
+											onClick={() => router.push(`/chat/${item.chatId}`)}
+											className="flex w-full cursor-pointer flex-col gap-0.5 px-3 py-2 text-left transition-colors hover:bg-accent"
+										>
+											<div className="flex items-center gap-2">
+												<span
+													className="inline-block size-1.5 shrink-0 rounded-full"
+													style={{
+														backgroundColor:
+															item.severity === "urgent" ? "var(--lh-error)" : "var(--lh-warning)",
+													}}
+													aria-hidden
+												/>
+												<span className="min-w-0 flex-1 truncate font-prose text-sm text-foreground">
+													{item.prompt}
+												</span>
+											</div>
+											{item.hint && (
+												<span className="truncate pl-3.5 text-xs text-muted-foreground">{item.hint}</span>
+											)}
+											<span className="truncate pl-3.5 font-mono text-[11px] text-muted-foreground/75">
+												{item.chatTitle}
+											</span>
+										</button>
+									))}
+								</div>
+							)
 						) : loading ? (
 							<div className="px-3 py-4 text-xs text-muted-foreground">{t("course.loading")}</div>
 						) : assets.length === 0 ? (

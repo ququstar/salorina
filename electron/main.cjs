@@ -542,6 +542,13 @@ function setupAutoUpdater() {
 		reportUpdateStatus("disabled");
 		return;
 	}
+	// Custom Salt fork: never auto-update against upstream GitHub releases
+	// (which would overwrite the custom build) unless LH_UPDATE_FEED is explicitly set.
+	if (!process.env.LH_UPDATE_FEED) {
+		log("auto-update: disabled in custom salt build (no LH_UPDATE_FEED)");
+		reportUpdateStatus("disabled");
+		return;
+	}
 	try {
 		autoUpdater = require("electron-updater").autoUpdater;
 	} catch (err) {

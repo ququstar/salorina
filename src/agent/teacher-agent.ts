@@ -118,6 +118,9 @@ export interface AgentBuildOptions {
 	 *  lesson's stance to the composed instructions. Absent/teach/practice =
 	 *  no appendix (they ARE the base behaviour). */
 	courseType?: CourseType;
+	/** Optional prior-section summary within the same course (salt fork,
+	 *  controlled by features.sessionContinuity). */
+	courseContinuity?: string;
 	callPurpose?: { background: boolean };
 	requestCycle?: ChatGPTRequestCycle;
 	/** The initial transcript, as pi messages (the record IS agent state). */
@@ -225,7 +228,11 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 	// does not spend the turn working around the gap. Empty for teach/practice
 	// — they are the base behaviour.
 	const courseStrategy = courseStrategyText(opts.courseType);
-	const builtinPrompt = [narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt, courseStrategy]
+	const builtinPrompt = [
+		narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt,
+		courseStrategy,
+		opts.courseContinuity,
+	]
 		.filter(Boolean)
 		.join("\n\n---\n\n");
 	// Bind native read and preserve the kind/model-aware Claude output gate

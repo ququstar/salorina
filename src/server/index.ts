@@ -9,6 +9,8 @@ export * from "./events-stream.ts";
 export * from "./chats.ts";
 export * from "./courses.ts";
 export * from "./assets.ts";
+export * from "./review.ts";
+export * from "./continuity.ts";
 export { createAddressCheckedAgent, isPublicAddress, safeFetch } from "../agent/tools/safe-fetch.ts";
 export * from "./graph.ts";
 export * from "./source-organization.ts";
