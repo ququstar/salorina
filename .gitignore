@@ -29,3 +29,7 @@ xai-credentials.json*
 
 # dev-fresh launcher scratch (fresh-user sim): disposable per launch
 .fresh-data/
+
+# Offline dictation payload (built by scripts/prepare-stt-payload.mjs):
+# 182 MB of deps + model, regenerated from the model source — never commit it.
+stt-payload/
