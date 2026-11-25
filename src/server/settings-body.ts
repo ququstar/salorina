@@ -23,6 +23,7 @@ import type {
 	CustomModelOverride,
 	GeneralSettings,
 	DictationSettings,
+	FeaturesSettings,
 	GraphSettings,
 	ModelsSettings,
 	ModelSlot,
@@ -469,6 +470,47 @@ export function parseDictationSettingsBody(body: unknown): SettingsBodyResult<Di
 	return { ok: true, settings: { language: raw.language } };
 }
 
+/** features: the salt fork's atomic switches (contract 1, 2026-11-25).
+ *  Replace-whole like every section; unknown keys dropped. A switch with a
+ *  non-boolean value is REJECTED rather than coerced — a wrong type must not
+ *  silently read as "off", which would look like the user turned it off. */
+export function parseFeaturesSettingsBody(body: unknown): SettingsBodyResult<FeaturesSettings> {
+	const raw = asRecord(body);
+	if (!raw) return { ok: false, error: "Invalid JSON body" };
+	const out: FeaturesSettings = {};
+	const boolKeys = [
+		"courseLibrary",
+		"rightShelf",
+		"feynmanDock",
+		"citationSidebar",
+		"sessionContinuity",
+		"dictation",
+		"challengeButton",
+		"assetAutoSave",
+	] as const;
+	for (const key of boolKeys) {
+		const value = raw[key];
+		if (value === undefined) continue;
+		if (typeof value !== "boolean") return { ok: false, error: `features.${key} must be a boolean` };
+		out[key] = value;
+	}
+	const presets = ["full", "drill-review", "lecture-notes", "feynman-sprint", "minimal"] as const;
+	if (raw.studyPreset !== undefined) {
+		if (typeof raw.studyPreset !== "string" || !(presets as readonly string[]).includes(raw.studyPreset)) {
+			return { ok: false, error: `features.studyPreset must be one of ${presets.join(", ")}` };
+		}
+		out.studyPreset = raw.studyPreset as FeaturesSettings["studyPreset"];
+	}
+	const freqs = ["off", "gentle", "standard"] as const;
+	if (raw.reviewFrequency !== undefined) {
+		if (typeof raw.reviewFrequency !== "string" || !(freqs as readonly string[]).includes(raw.reviewFrequency)) {
+			return { ok: false, error: `features.reviewFrequency must be one of ${freqs.join(", ")}` };
+		}
+		out.reviewFrequency = raw.reviewFrequency as FeaturesSettings["reviewFrequency"];
+	}
+	return { ok: true, settings: out };
+}
+
 /** The custom endpoint's per-model pins (PATCH /api/custom-provider): the
  *  whole desired map, replace-whole like every section. Strict write side — a
  *  token count must be a whole number at or above the floor (the read side
@@ -519,6 +561,7 @@ export const SETTINGS_SECTIONS = {
 	compaction: parseCompactionSettingsBody,
 	models: parseModelsSettingsBody,
 	dictation: parseDictationSettingsBody,
+	features: parseFeaturesSettingsBody,
 	claudeCode: parseClaudeCodeSettingsBody,
 } as const;
 

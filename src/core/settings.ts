@@ -347,6 +347,55 @@ export interface DictationSettings {
 	language?: DictationLanguage;
 }
 
+/** The salt fork's atomic feature switches (2026-11-25, contract 1 of the
+ *  ported teaching design). Every teaching-surface capability gets one
+ *  boolean; absent resolves to the factory value below. The rule the design
+ *  pins: OFF means "not rendered, not requested, not errored" — never a
+ *  disabled stub, and never a hole that another feature falls through. */
+export interface FeaturesSettings {
+	/** Course library (left rail course → section tree). */
+	courseLibrary?: boolean;
+	/** Right rail (文具盒/文件夹/书架/复习桌). Capability on, folded by default. */
+	rightShelf?: boolean;
+	/** Feynman dock (teach_back): student retells, teacher only follows up. */
+	feynmanDock?: boolean;
+	/** Citation sidebar: render one citation URL in the right rail. */
+	citationSidebar?: boolean;
+	/** Cross-session continuity (resume from last section, course-scoped only). */
+	sessionContinuity?: boolean;
+	/** Dictation button availability. "local" bridges keep this true too. */
+	dictation?: boolean;
+	/** The challenge ("核验这条说法") button. */
+	challengeButton?: boolean;
+	/** Auto-store assistant-produced assets into the course shelf. */
+	assetAutoSave?: boolean;
+	/** Study desktop preset: which left/right surfaces this desktop shows. */
+	studyPreset?: StudyPreset;
+	/** Review reminder cadence (off / gentle / standard). */
+	reviewFrequency?: ReviewFrequency;
+}
+
+/** The five study-desktop presets (surface trimming only — never data loss;
+ *  sessions outside the current preset stay reachable in the collapsed
+ *  "其他课型" group). */
+export type StudyPreset = "full" | "drill-review" | "lecture-notes" | "feynman-sprint" | "minimal";
+
+/** Review reminder cadence. Standard = new mistakes ≥ 3 OR ≥ 3 days idle. */
+export type ReviewFrequency = "off" | "gentle" | "standard";
+
+export const FEATURES_DEFAULT: Required<FeaturesSettings> = {
+	courseLibrary: true,
+	rightShelf: true,
+	feynmanDock: true,
+	citationSidebar: true,
+	sessionContinuity: true,
+	dictation: true,
+	challengeButton: false,
+	assetAutoSave: false,
+	studyPreset: "full",
+	reviewFrequency: "standard",
+};
+
 /** Agent settings — everything about the non-conversation machinery. */
 export interface AgentSettings {
 	/** Maximum simultaneous background-worker model requests (default 8).
@@ -521,6 +570,8 @@ export interface UserSettings {
 	version: number;
 	general?: GeneralSettings;
 	dictation?: DictationSettings;
+	/** The salt fork's atomic feature switches (see FeaturesSettings). */
+	features?: FeaturesSettings;
 	/** Explicit app-wide opt-in; absent/invalid is off, including older records. */
 	claudeCode?: { enabled?: boolean };
 	agent?: AgentSettings;
@@ -544,6 +595,7 @@ export interface FactorySettings {
 	agent: Required<Pick<AgentSettings, "workerRequestConcurrency">>;
 	general: Required<GeneralSettings>;
 	dictation: Required<DictationSettings>;
+	features: Required<FeaturesSettings>;
 	appearance: {
 		theme: string;
 		background: string | null;
@@ -571,6 +623,7 @@ export const FACTORY_SETTINGS: FactorySettings = {
 	agent: { workerRequestConcurrency: 8 },
 	general: { autoUpdate: true },
 	dictation: { language: "en" },
+	features: FEATURES_DEFAULT,
 	appearance: {
 		theme: "default",
 		background: null, // null = the active theme's background

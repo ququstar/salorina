@@ -29,11 +29,13 @@ import type { SearchEngineId } from "./search.ts";
 import {
 	BACKGROUND_MODEL_ROLES,
 	FACTORY_SETTINGS,
+	FEATURES_DEFAULT,
 	MODEL_SLOTS,
 	ROLE_SLOT,
 	type AgentSettings,
 	type BackgroundModelRole,
 	type FactorySettings,
+	type FeaturesSettings,
 	type GeneralSettings,
 	type DictationSettings,
 	type CompactionSettings,
@@ -74,6 +76,7 @@ export type EffectiveAppearance = FactorySettings["appearance"];
 export interface EffectiveSettings {
 	general: Required<GeneralSettings>;
 	dictation: Required<DictationSettings>;
+	features: { [K in keyof Required<FeaturesSettings>]: Required<FeaturesSettings>[K] };
 	agent: {
 		workerRequestConcurrency: number;
 		models: Record<BackgroundModelRole, EffectiveModelSpec | undefined>;
@@ -200,6 +203,18 @@ export function resolveSettings(record: UserSettings | null): EffectiveSettings 
 		},
 		dictation: {
 			language: record?.dictation?.language ?? FACTORY_SETTINGS.dictation.language,
+		},
+		features: {
+			courseLibrary: record?.features?.courseLibrary ?? FEATURES_DEFAULT.courseLibrary,
+			rightShelf: record?.features?.rightShelf ?? FEATURES_DEFAULT.rightShelf,
+			feynmanDock: record?.features?.feynmanDock ?? FEATURES_DEFAULT.feynmanDock,
+			citationSidebar: record?.features?.citationSidebar ?? FEATURES_DEFAULT.citationSidebar,
+			sessionContinuity: record?.features?.sessionContinuity ?? FEATURES_DEFAULT.sessionContinuity,
+			dictation: record?.features?.dictation ?? FEATURES_DEFAULT.dictation,
+			challengeButton: record?.features?.challengeButton ?? FEATURES_DEFAULT.challengeButton,
+			assetAutoSave: record?.features?.assetAutoSave ?? FEATURES_DEFAULT.assetAutoSave,
+			studyPreset: record?.features?.studyPreset ?? FEATURES_DEFAULT.studyPreset,
+			reviewFrequency: record?.features?.reviewFrequency ?? FEATURES_DEFAULT.reviewFrequency,
 		},
 		agent: {
 			workerRequestConcurrency: agent.workerRequestConcurrency ?? FACTORY_SETTINGS.agent.workerRequestConcurrency,
