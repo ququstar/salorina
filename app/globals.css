@@ -107,7 +107,7 @@
 	   (Source Sans 3 by default). The loading-face variables attach in
 	   app/layout.tsx. Keep the sans alias pointed at the RUNTIME prose token,
 	   not the loading face, so font-sans also honors Appearance changes. */
-	--font-ui: var(--font-jetbrains), "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", ui-monospace, SFMono-Regular, monospace;
+	--font-ui: var(--font-jetbrains), "Noto Sans SC", "MiSans", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei UI", ui-monospace, SFMono-Regular, monospace;
 	--font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 	--font-sans: var(--font-prose);
 	/* The modular type ladder — each size carries its own line-height.
@@ -685,14 +685,31 @@ body {
    independently, whether titles use serif or the reading family. Non-inline
    utilities read these vars; Source Sans 3 remains the default/loading face. */
 @theme {
-	--font-prose: var(--font-sans3), "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", ui-sans-serif, system-ui, sans-serif;
-	--font-title: "lh-cmu", "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+	--font-prose: var(--font-sans3), "Noto Sans SC", "MiSans", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei UI", ui-sans-serif, system-ui, sans-serif;
+	--font-title: "lh-cmu", "Noto Serif SC", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", serif;
 }
 
-/* Chinese labels keep natural letter spacing and casing. */
+/* Chinese typography rhythm (scoped strictly to zh so English stays untouched):
+   - UI micro-labels keep a calm 0.04em tracking matching English's tracking-wider.
+   - Serif titles step from 900 Black down to 700 Bold to match CMU Serif's cut.
+   - Prose gets 1.65 leading for comfortable CJK reading cadence. */
+html[lang^="zh"] body {
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
 html[lang^="zh"] .lh-label-zh-auto {
 	text-transform: none;
-	letter-spacing: 0;
+	letter-spacing: 0.04em;
+}
+
+html[lang^="zh"] .font-title {
+	font-weight: 700;
+	letter-spacing: 0.01em;
+}
+
+html[lang^="zh"] .lh-prose {
+	line-height: 1.65;
 }
 
 /* Card enter (owner round, 2026-10-05): the transcript cards' one-shot
