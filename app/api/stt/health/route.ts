@@ -77,6 +77,24 @@ export async function GET() {
 		});
 	}
 
+	// The bundled bridge is a CHILD of this app, started after this server
+	// process — so it cannot set an env var the server would see. Its port is
+	// the contract: probe it directly and answer the real question ("can this
+	// app reach a local dictation service right now?"), not "was a variable
+	// set?". Without this the packaged app started its own bridge, logged
+	// "warm", and the UI still said no local service existed.
+	const builtinPort = Number(process.env.LH_STT_PORT ?? 47811);
+	if (Number.isFinite(builtinPort) && builtinPort > 0) {
+		const alive = await probeTcp("127.0.0.1", builtinPort);
+		if (alive) {
+			return Response.json({
+				available: true,
+				mode: "local",
+				url: `ws://127.0.0.1:${builtinPort}/v1/listen`,
+			});
+		}
+	}
+
 	const key = keyValue("DEEPGRAM_API_KEY");
 	if (key) {
 		return Response.json({ available: true, mode: "cloud" });

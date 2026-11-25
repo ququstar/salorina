@@ -38,6 +38,7 @@ const EXCLUDES = [
 	".changes",
 	"build/icon.icon",
 	"core-plugins/*/dist",
+	"stt-payload",
 	"plugins/*/dist",
 	"public/plugin-authoring",
 ];
