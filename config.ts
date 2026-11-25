@@ -31,6 +31,9 @@ export const PATHS = {
 	/** Courses (salt fork, contract 2): one JSON file per course, grouping
 	 *  sessions into 课程 → 节. See src/core/courses.ts. */
 	courses: path.join(/* turbopackIgnore: true */ DATA_ROOT, "courses"),
+	/** Course assets (salt fork, contract 3): produced demos/figures/notes,
+	 *  one JSON file each, content inline. See src/core/assets.ts. */
+	assets: path.join(/* turbopackIgnore: true */ DATA_ROOT, "assets"),
 	graph: path.join(/* turbopackIgnore: true */ DATA_ROOT, "graph"),
 	/** Debug artifacts (env-gated): data/debug/provider-events/<chatId>.jsonl
 	 * raw provider stream recordings (src/agent/provider-events.ts). */
