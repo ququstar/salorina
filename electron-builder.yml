@@ -9,14 +9,14 @@
 #   - signed + notarized since 2026-10-08 (Developer ID Application cert in
 #     the login keychain; notary credentials in the LH_NOTARY keychain
 #     profile; the profile + team env vars are baked into desktop:dist).
-appId: com.learnharness.salt
+appId: com.salorina.app
 # Salt fork (2026-11-25): electron-builder's default is maximum (7z -mx=9),
 # a single-threaded LZMA2 pass over ~585 MB — five to ten minutes of one core
 # per build. That trade is for GitHub Releases download budgets; this fork
 # ships by USB stick and by hand, where ~30 extra MB costs nothing and ten
 # minutes costs the whole debugging loop.
 compression: normal
-productName: LearnHarness Salt
+productName: Salorina
 directories:
   output: dist
 # Icons (owner ruling, 2026-10-13) — per-platform sources in build/:

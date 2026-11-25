@@ -52,7 +52,7 @@ const SIDEBAR_AUTOCLOSE = 928;
 // app.quit() → exit 0, no window, no error). Matching electron-builder's
 // productName gives the fork its own lock key and its own
 // %APPDATA%\LearnHarness Salt.
-const PRODUCT_NAME = "LearnHarness Salt";
+const PRODUCT_NAME = "Salorina";
 
 // APP NAME → userData (owner, 2026-10-10): the Application Support dir is
 // exactly "LearnHarness" in dev AND packaged. Packaged Electron would

@@ -41,6 +41,32 @@ if (exists(path.join(ROOT, "public"))) {
 	copyTree(path.join(ROOT, "public"), path.join(STANDALONE, "public"));
 }
 
+// 2c) Repair the tracer's shiki gap (salt fork, 2026-11-25).
+//
+// Turbopack externalizes shiki into .next/node_modules/shiki-<hash>, whose
+// bundle-full.mjs imports "@shikijs/core". But @shikijs/core is not a direct
+// dependency — it lives nested under node_modules/@streamdown/code/node_modules,
+// and the standalone tracer does not follow it there. In the packaged app
+// every page that renders code blocks throws ERR_MODULE_NOT_FOUND for
+// @shikijs/core, which takes the rich-code-blocks plugin down at boot (the
+// plugin system reports no error; the code-block view simply never appears).
+//
+// Copying the nested @shikijs/* dirs the standalone is missing fixes it.
+// Idempotent and absent-safe: a future dependency reshuffle that makes the
+// tracer right turns this into a no-op.
+const SHIKI_NESTED = path.join(ROOT, "node_modules", "@streamdown", "code", "node_modules", "@shikijs");
+const SHIKI_STANDALONE = path.join(STANDALONE, "node_modules", "@shikijs");
+if (exists(SHIKI_NESTED)) {
+	fs.mkdirSync(SHIKI_STANDALONE, { recursive: true });
+	for (const entry of fs.readdirSync(SHIKI_NESTED, { withFileTypes: true })) {
+		if (!entry.isDirectory()) continue;
+		const target = path.join(SHIKI_STANDALONE, entry.name);
+		if (exists(target)) continue;
+		fs.cpSync(path.join(SHIKI_NESTED, entry.name), target, { recursive: true });
+		console.log(`[build-server] repaired standalone: @shikijs/${entry.name}`);
+	}
+}
+
 // 2) Safety: the repo's real LEARNER data must never ride along in the
 // bundle. Deliberately a per-entry allow-list rather than "no data/ at all"
 // (salt fork, 2026-11-25): data/prompts/ is SHIPPED APPLICATION CONTENT —

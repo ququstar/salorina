@@ -91,6 +91,16 @@ export function UpdateSettings({
 						{status && <span className="block" role="status" data-testid="update-status">{status}</span>}
 						{active && <span className="block">{MANUAL_UPDATE_HINT}</span>}
 						{releaseNotes && <a href={releaseNotes} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:text-foreground hover:underline" data-testid="release-notes">Release notes</a>}
+						{/* Fork provenance (salt fork, 2026-11-25): one line, at the
+						    version row, where anyone looking for "what am I running"
+						    already is. AGPL does not require a UI notice — it requires
+						    the license, the modification notice and the source — but a
+						    fork that looks identical to the original should say so
+						    where it shows its own version. Not a banner, not a
+						    startup dialog. */}
+						<span className="block" data-testid="fork-notice">
+							Salorina · a fork of LearnHarness v0.7.0 (AGPL-3.0-only). Source ships with this build.
+						</span>
 					</>
 				}
 			>
