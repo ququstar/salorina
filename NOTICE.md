@@ -28,8 +28,12 @@ that uses it every day. The changes are substantial:
   registry is trimmed per lesson kind so a lesson never gets the wrong moves.
 - **Right rail**: a shelf, a stationery drawer and a review desk built on
   produced artifacts rather than chat history.
-- **Offline dictation**: local speech-to-text over a loopback WebSocket;
-  the app stays usable — and quiet — when no local engine is running.
+- **Local dictation**: speech-to-text runs on this machine over a loopback
+  WebSocket, with the model shipped in the installer. Audio never leaves the
+  box and no speech-service key is needed — the app still talks to your
+  language model over the network, so "local" here means local speech, not an
+  offline product. The app stays usable — and quiet — when the engine is not
+  running.
 - **Fork hygiene**: upstream auto-update is disabled, the product name is
   independent (`Salorina`), and fork data lives in its own directory so it
   can coexist with an upstream install.
@@ -55,7 +59,7 @@ you — that distribution is not compliant and we did not authorize it.
 
 Salorina 是 LearnHarness v0.7.0 的改版（fork），原项目作者 Amos Blomqvist，
 原许可证 AGPL-3.0-only。我们为中文自学场景重做了课程组织、两类课堂结构
-（复述与复盘）、右栏三件套与离线听写，详见上方改动清单。
+（复述与复盘）、右栏三件套与本地听写，详见上方改动清单。
 
 **Salorina 同样以 AGPL-3.0-only 发布。** 按 AGPL §6，每一份分发出去的
 Salorina 都必须同时提供完整源码（安装包旁附的 `source/` 压缩包，或生成本

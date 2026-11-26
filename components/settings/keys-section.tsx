@@ -602,12 +602,19 @@ export function KeysSection({
 				{label === "Dictation" && <>
 					<DictationLanguageSetting />
 					<p data-testid="dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
-						Create a <a
+						Voice dictation runs on this machine through the bundled engine — the audio never leaves
+						the box and no key is needed here. A{" "}
+						<a
 							href="https://console.deepgram.com/"
 							target="_blank"
 							rel="noreferrer"
 							className="underline underline-offset-2 hover:text-foreground"
-						>Deepgram API key</a> with the Member role or higher, then add it above.
+						>Deepgram API key</a>{" "}
+						is optional: fill it only if you would rather dictate through the cloud (Member role or
+						higher).
+						<br />
+						语音听写用安装包内置的本机引擎，声音不出本机，这里不需要配密钥。Deepgram key
+						是可选的——只有你想改用云端听写时才需要填（Member 及以上权限）。
 					</p>
 				</>}
 			</SettingsGroup>)}
