@@ -15,7 +15,11 @@ appId: com.salorina.app
 # per build. That trade is for GitHub Releases download budgets; this fork
 # ships by USB stick and by hand, where ~30 extra MB costs nothing and ten
 # minutes costs the whole debugging loop.
-compression: normal
+#
+# `store` (2026-11-26): the payload is now 375 MB of ONNX weights, which are
+# near-random bytes — normal LZMA bought 0.5% (600 MB -> 597 MB) for ~4 min of
+# a single core. There is nothing left to compress, so stop paying for it.
+compression: store
 productName: Salorina
 directories:
   output: dist

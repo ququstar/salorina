@@ -838,6 +838,41 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 		void probeHealth();
 	}, [featuresMounted, features.dictation, probeHealth]);
 
+	/* The DESKTOP app's dictation service is a child process that binds its
+	 * port a few seconds AFTER this window loads (native model load is slow):
+	 * the 0.7.0 build showed "no local dictation service" next to a bridge
+	 * that came up 3.9s later, and a one-shot probe on mount never corrected
+	 * itself. So while the answer is "not available", keep asking on a
+	 * backoff — the label flips to a usable button the moment the service
+	 * appears, without the learner having to click or restart.
+	 *
+	 * Deps are the answer's PRIMITIVES, not the object: a re-probe that still
+	 * answers "none" must not restart this chain, or it would hammer the
+	 * route once a second forever. */
+	const healthAvailable = health?.available ?? null;
+	const healthMode = health?.mode ?? null;
+	useEffect(() => {
+		if (!featuresMounted || !features.dictation) return;
+		if (healthAvailable !== false || healthMode === "cloud") return;
+		let cancelled = false;
+		let timer: number | undefined;
+		const delays = [800, 1200, 2000, 3000, 5000, 8000, 12000, 20000];
+		let i = 0;
+		const tick = () => {
+			if (cancelled || i >= delays.length) return;
+			timer = window.setTimeout(() => {
+				if (cancelled) return;
+				i += 1;
+				void probeHealth().finally(tick);
+			}, delays[i]);
+		};
+		tick();
+		return () => {
+			cancelled = true;
+			if (timer !== undefined) window.clearTimeout(timer);
+		};
+	}, [featuresMounted, features.dictation, healthAvailable, healthMode, probeHealth]);
+
 	if (featuresMounted && !features.dictation) return null;
 
 	if (!active) {

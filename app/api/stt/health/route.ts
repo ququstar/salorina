@@ -20,32 +20,8 @@
  * is open (the failure mode that actually happens) without speaking the
  * protocol and without leaking a request into the service's logs.
  */
-import net from "node:net";
 import { keyValue } from "@/src/server";
-
-const PROBE_TIMEOUT_MS = 800;
-
-function probeTcp(host: string, port: number): Promise<boolean> {
-	return new Promise((resolve) => {
-		let settled = false;
-		const socket = net.createConnection({ host, port });
-		const done = (ok: boolean) => {
-			if (settled) return;
-			settled = true;
-			socket.destroy();
-			resolve(ok);
-		};
-		const timer = setTimeout(() => done(false), PROBE_TIMEOUT_MS);
-		socket.once("connect", () => {
-			clearTimeout(timer);
-			done(true);
-		});
-		socket.once("error", () => {
-			clearTimeout(timer);
-			done(false);
-		});
-	});
-}
+import { probeTcp, reachableBuiltinDictationUrl } from "@/src/server/local-dictation";
 
 export async function GET() {
 	const localWs = process.env.LH_DICTATION_WS?.trim();
@@ -79,20 +55,14 @@ export async function GET() {
 
 	// The bundled bridge is a CHILD of this app, started after this server
 	// process — so it cannot set an env var the server would see. Its port is
-	// the contract: probe it directly and answer the real question ("can this
-	// app reach a local dictation service right now?"), not "was a variable
-	// set?". Without this the packaged app started its own bridge, logged
-	// "warm", and the UI still said no local service existed.
-	const builtinPort = Number(process.env.LH_STT_PORT ?? 47811);
-	if (Number.isFinite(builtinPort) && builtinPort > 0) {
-		const alive = await probeTcp("127.0.0.1", builtinPort);
-		if (alive) {
-			return Response.json({
-				available: true,
-				mode: "local",
-				url: `ws://127.0.0.1:${builtinPort}/v1/listen`,
-			});
-		}
+	// the contract (src/server/local-dictation.ts): probe it directly and
+	// answer the real question ("can this app reach a local dictation service
+	// right now?"), not "was a variable set?". Without this the packaged app
+	// started its own bridge, logged "warm", and the UI still said no local
+	// service existed.
+	const builtin = await reachableBuiltinDictationUrl();
+	if (builtin) {
+		return Response.json({ available: true, mode: "local", url: builtin });
 	}
 
 	const key = keyValue("DEEPGRAM_API_KEY");

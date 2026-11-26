@@ -14,6 +14,7 @@
  * keys return FORBIDDEN here.
  */
 import { keyValue } from "@/src/server";
+import { reachableBuiltinDictationUrl } from "@/src/server/local-dictation";
 
 /**
  * Local bridge (2026-11-19): LH_DICTATION_WS, when set, points at a
@@ -27,6 +28,16 @@ export async function GET() {
 	const localWs = process.env.LH_DICTATION_WS?.trim();
 	if (localWs) {
 		return Response.json({ token: "local", url: localWs });
+	}
+
+	// The BUNDLED bridge (salt fork, 2026-11-26) is a child of this app, so it
+	// cannot set LH_DICTATION_WS before this server starts. Health already
+	// probes its port; this route must answer the same way, or the mic greys
+	// out correctly and then fails with "needs a Deepgram key" on the one
+	// click that matters — that was 0.7.0's exact behavior.
+	const builtin = await reachableBuiltinDictationUrl();
+	if (builtin) {
+		return Response.json({ token: "local", url: builtin });
 	}
 
 	const key = keyValue("DEEPGRAM_API_KEY");
