@@ -155,6 +155,8 @@ Extraction is the construction writer, not the only mutation: source/session/nod
 | Propositions, chains, checkpoints, coverage | `graph/{nodes,chains,sessions,coverage}.jsonl` |
 | Sources, organization, positions, render preferences | JSON maps under `graph/` |
 | Preferences and prompt overrides | `settings.json`, `prompts/` |
+| Courses and produced artefacts (demos, figures, notes) | `courses/*.json`, `assets/<id>.json` |
+| Rebuildable artefact index (SQLite, optional) | `index.db` |
 | Core plugin writable records | `core-plugin-data/<id>/` |
 | Community plugin code and writable records | `plugins/<id>/{dist,data}/` |
 | Keys and custom-endpoint binding | Separate `auth.json`, selected by `LH_AUTH_FILE` |
@@ -162,6 +164,8 @@ Extraction is the construction writer, not the only mutation: source/session/nod
 Adapters use synchronous filesystem operations. JSONL reads skip corrupt/invalid lines; graph derivation merges repeated assertions. Some replacements use temp-file rename, but ordinary whole-file writes are not database transactions. Same-event-loop serialization is not cross-process locking or crash atomicity. Use **one server owner per data/auth profile**.
 
 Chats and graph-family files have separate version guards; absent stamps read as v1, and newer versions are refused. Positions are rebuildable and unstamped. Settings have their own version/sanitization policy. Format counters are not app versions. Golden fixtures exercise compatibility. Graph-store initialization removes retired ledgers, so importing stores is not a universally read-only inspection method.
+
+Artefact records stay one JSON file each, content inline; `index.db` is a **cache** beside them (metadata, byte counts, a short content head), never a second copy of the truth. Every write lands in the file first and the row second, and a missing, corrupt, or unsupported index falls back to a directory scan — deleting `index.db` costs one rebuild and loses nothing. That is what lets the teacher's `shelf` tool answer `stats`/`search`/`recent` in a page whose size is bounded by the request rather than by how much the learner has produced.
 
 `/api/chats/:id/stream` is a turn/view stream. `/api/events` is a separate window-level notification stream: an ephemeral, process-local signal to fetch canonical data. [`SERVER_EVENT_TYPES`](../src/core/events.ts) is the event vocabulary. Consumers debounce and refetch on reconnect; notifications have no durable replay. A live turn's terminal controls settlement adoption so a notification fetch does not overwrite partial state. Settlement signals the end of work, not proof of a successful disk write.
 

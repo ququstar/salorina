@@ -879,7 +879,7 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 		const localUnavailable = health !== null && !health.available && health.mode !== "cloud";
 		const idleLabel = localUnavailable
 			? health.reason ?? t("dictation.unavailable")
-			: error ?? "Dictate";
+			: error ?? t("dictation.idle");
 		return (
 			<Hint
 				// The error line truncates in the button; its tooltip reveals it.
@@ -900,7 +900,7 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 						}
 					}}
 					disabled={disabled || blocked}
-					aria-label={localUnavailable ? idleLabel : error ? `Dictation failed: ${error}` : "Start dictation"}
+					aria-label={localUnavailable ? idleLabel : error ? t("dictation.failedAria", { error }) : t("dictation.startAria")}
 					data-testid="dictation-toggle"
 					className={`flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs shadow-lg backdrop-blur transition-colors ${
 						localUnavailable
@@ -917,12 +917,12 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 
 	return (
 		<div className="flex w-full min-w-0 items-center gap-2" data-testid="dictation-bar">
-			<Hint label="Stop dictation (Esc)" side="top">
+			<Hint label={t("dictation.stopHint")} side="top">
 				<button
 					type="button"
 					onClick={toggle}
 					disabled={phase === "stopping"}
-					aria-label="Stop dictation"
+					aria-label={t("dictation.stop")}
 					data-testid="dictation-toggle"
 					className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-destructive/10 px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
 				>

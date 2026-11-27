@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/lib/i18n/locale-context";
+
 import { useEffect, useRef, useState } from "react";
 import { DICTATION_LANGUAGES, type DictationLanguage } from "@/src/core";
 import { MenuShell } from "@/components/menu-shell";
@@ -11,11 +13,29 @@ import { useDictationActive } from "@/components/dictation-state";
 import { useDictationLanguage } from "@/components/dictation-preference";
 
 type LanguagePreference = ReturnType<typeof useDictationLanguage>;
+/** Display names for the dictation languages (labels only; the codes are the contract). */
+const ZH_LANGUAGE_LABELS: Record<string, string> = {
+	"Chinese (Mandarin, Simplified)": "中文（普通话·简体）",
+	"Chinese (Mandarin, Traditional)": "中文（普通话·繁体）",
+	"English (US)": "英语（美式）",
+	"English (UK)": "英语（英式）",
+	"Japanese": "日语",
+	"Korean": "韩语",
+	"Spanish": "西班牙语",
+	"French": "法语",
+	"German": "德语",
+};
+
+function languageLabel(label: string, locale: string): string {
+	return locale === "zh-CN" ? ZH_LANGUAGE_LABELS[label] ?? label : label;
+}
+
 
 export function DictationLanguageSetting() {
+	const { t } = useLocale();
 	const preference = useDictationLanguage();
 	const active = useDictationActive();
-	return <SettingsRow label="Language" testid="row-dictation-language" dimmed={active}>
+	return <SettingsRow label={t("keys.language")} testid="row-dictation-language" dimmed={active}>
 		<DictationLanguagePicker preference={preference} disabled={active} />
 	</SettingsRow>;
 }
@@ -28,7 +48,9 @@ function DictationLanguagePicker({ preference, disabled }: {
 	const [open, setOpen] = useState(false);
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const interactions = useInteractionLayers();
-	const label = DICTATION_LANGUAGES.find((item) => item.code === language)?.label ?? "—";
+	const { locale } = useLocale();
+	const rawLabel = DICTATION_LANGUAGES.find((item) => item.code === language)?.label ?? "—";
+	const label = languageLabel(rawLabel, locale);
 
 	useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
 	useEffect(() => {

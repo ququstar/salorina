@@ -507,7 +507,7 @@ export function SettingsDialogBody({
 						<div>
 							{active === "general" && (
 								<SettingsSection
-									title="General"
+									title={t("settings.nav.general")}
 									testid="section-general"
 								>
 									<UpdateSettings
@@ -519,13 +519,13 @@ export function SettingsDialogBody({
 								</SettingsSection>
 							)}
 							{active === "keys" && (
-								<SettingsSection title="Providers" testid="section-keys">
+								<SettingsSection title={t("settings.nav.keys")} testid="section-keys">
 									<KeysSection initialRow={initialRow ?? undefined} />
 								</SettingsSection>
 							)}
 							{active === "agent" && (
 								<SettingsSection
-									title="Agent"
+									title={t("settings.nav.agent")}
 									testid="section-agent"
 								>
 									<AgentSection
@@ -549,7 +549,7 @@ export function SettingsDialogBody({
 							)}
 							{active === "appearance" && (
 								<SettingsSection
-									title="Appearance"
+									title={t("settings.nav.appearance")}
 									testid="section-appearance"
 								>
 									<AppearanceSection
@@ -576,7 +576,7 @@ export function SettingsDialogBody({
 							)}
 							{active === "graph" && (
 								<SettingsSection
-									title="Graph"
+									title={t("settings.nav.graph")}
 									testid="section-graph"
 								>
 									<GraphSection
@@ -589,7 +589,7 @@ export function SettingsDialogBody({
 							)}
 							{active === "keyboard" && (
 								<SettingsSection
-									title="Keyboard"
+									title={t("settings.nav.keyboard")}
 									hint="Stored on this device"
 									testid="section-keyboard"
 								>
@@ -604,3 +604,5 @@ export function SettingsDialogBody({
 	);
 	return renderFrame ? renderFrame(frame) : frame;
 }
+
+

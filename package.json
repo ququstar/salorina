@@ -1,6 +1,6 @@
 {
 	"name": "salorina",
-	"version": "0.7.0",
+	"version": "0.7.6",
 	"license": "AGPL-3.0-only",
 	"author": {
 		"name": "Amos Blomqvist",
@@ -90,6 +90,8 @@
 		"katex": "$katex"
 	},
 	"devDependencies": {
+		"@fontsource-variable/jetbrains-mono": "^5.3.0",
+		"@fontsource-variable/source-sans-3": "^5.3.1",
 		"@next/eslint-plugin-next": "^16.4.6",
 		"@tailwindcss/postcss": "^4.3.3",
 		"@types/node": "^24.0.0",

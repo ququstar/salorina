@@ -34,6 +34,11 @@ export const PATHS = {
 	/** Course assets (salt fork, contract 3): produced demos/figures/notes,
 	 *  one JSON file each, content inline. See src/core/assets.ts. */
 	assets: path.join(/* turbopackIgnore: true */ DATA_ROOT, "assets"),
+	/** The shelf index (salt fork, 2026-11-28): a SQLite metadata index over
+	 *  the asset files, so the shelf answers "what is on it" without reading
+	 *  every record. REBUILDABLE by design — the JSON files stay canonical,
+	 *  deleting this file costs one rebuild and loses nothing. */
+	assetIndex: path.join(/* turbopackIgnore: true */ DATA_ROOT, "index.db"),
 	graph: path.join(/* turbopackIgnore: true */ DATA_ROOT, "graph"),
 	/** Debug artifacts (env-gated): data/debug/provider-events/<chatId>.jsonl
 	 * raw provider stream recordings (src/agent/provider-events.ts). */

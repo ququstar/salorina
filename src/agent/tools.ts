@@ -23,6 +23,8 @@ import { planTools, type PlanToolContext } from "./tools/plan.ts";
 import { probeDoneTool, type ProbeDoneContext } from "./tools/probe.ts";
 import { proberGraphTools } from "./tools/graph.ts";
 import { readTool } from "./tools/read.ts";
+import { buildCourseCatalog, courseHistoryTool, type CourseCatalogContext } from "./tools/course-history.ts";
+import { shelfTool, type ShelfContext } from "./tools/shelf.ts";
 import { lsTool } from "./tools/ls.ts";
 import { findTool } from "./tools/find.ts";
 import { grepTool } from "./tools/grep.ts";
@@ -407,6 +409,14 @@ export interface TeacherToolContext extends PlanToolContext {
 	 *  organize lesson must not interrupt with quizzes. Absent reads as teach
 	 *  (the full native set) — old records and tests see today's registry. */
 	courseType?: CourseType;
+	/** The course's other sessions, as a read-only catalog (salt fork,
+	 *  2026-11-27). Injected only when the session belongs to a course; absent
+	 *  means the tool is not registered at all — no course, no cross-reads. */
+	courseCatalog?: CourseCatalogContext;
+	/** The learner's artefact shelf (salt fork, 2026-11-28): every saved
+	 *  demo/figure/note as a lookup. Injected by the composition root; absent
+	 *  means no shelf tool at all. */
+	shelf?: ShelfContext;
 }
 
 /**
@@ -501,6 +511,14 @@ export function createTeacherTools(
 		ls: lsTool,
 		find: findTool,
 		grep: grepTool,
+		// The course's other sessions (salt fork, 2026-11-27): registered only
+		// when the composition root resolved a course for this session. Reads
+		// stay inside that course; absent = no cross-session channel at all.
+		...(ctx.courseCatalog ? { course_history: courseHistoryTool(ctx.courseCatalog) } : {}),
+		// The artefact shelf (salt fork, 2026-11-28): what the learner already
+		// made, asked for by question rather than injected as a list. Registered
+		// only when the composition root wired a shelf.
+		...(ctx.shelf ? { shelf: shelfTool(ctx.shelf) } : {}),
 		// The learner-image display twin of read (issue #363): teacher
 		// only, always on — it shows the learner their own file.
 		show_image: createShowImageTool(ctx),

@@ -6,6 +6,8 @@ import {
 	type AgentBuildOptions,
 	type TeachingAgent,
 } from "../agent/teacher-agent.ts";
+import { buildCourseCatalog } from "../agent/tools/course-history.ts";
+import { buildShelfContext } from "./shelf.ts";
 import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
 import { connectionBackgroundAllowed as subscriptionBackgroundAllowed, connectionScopeCurrent, isSubscriptionProvider } from "../agent/subscription-connections.ts";
 import { nativeSubscriptionError } from "../agent/subscription-stream.ts";
@@ -782,6 +784,16 @@ export async function handleChatInput(
 						// teach — the full native registry — so old records and
 						// every test fixture keep today's toolset unchanged.
 						courseType: record?.courseType,
+						// The course's other sessions (salt fork, 2026-11-27):
+						// a session outside any course gets no catalog and therefore
+						// no course_history tool.
+						courseCatalog: record?.courseId
+							? buildCourseCatalog(stores.chatStore, { currentChatId: chatId, courseId: record.courseId })
+							: undefined,
+						// The artefact shelf (salt fork, 2026-11-28): what the learner
+						// already made, as a lookup. Always wired — an empty shelf
+						// answers honestly, and the tool costs nothing until called.
+						shelf: buildShelfContext({ chatId, chatStore: stores.chatStore }),
 					},
 					agentOpts,
 				)

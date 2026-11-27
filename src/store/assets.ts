@@ -8,12 +8,26 @@
  * Reads are list-oriented: openAsset returns the full record (content
  * included), listAssets returns metadata only. A shelf with a hundred demos
  * must not ship a hundred HTML documents to draw a grid.
+ *
+ * The listing half is served by the SQLite index in asset-index.ts (salt
+ * fork, 2026-11-28): the JSON file is still the record and still written
+ * first, the index only answers "which ones" and "how many". Without a
+ * usable index every function here still works, one folder scan slower.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
 import { PATHS } from "../../config.ts";
 import { writeFileAtomicSync } from "./atomic-write.ts";
+import {
+	forgetAsset,
+	indexAsset,
+	queryShelf,
+	shelfStats,
+	type ShelfPage,
+	type ShelfQuery,
+	type ShelfStats,
+} from "./asset-index.ts";
 import {
 	ASSET_MAX_CONTENT_BYTES,
 	CURRENT_ASSET_VERSION,
@@ -55,8 +69,15 @@ export interface AssetFilter {
 	kind?: AssetKind;
 }
 
-/** Metadata rows, newest first. An empty string courseId means "unclassified". */
+/** Metadata rows, newest first. An empty string courseId means "unclassified".
+ *
+ *  Two paths, one answer: the SQLite index when the runtime has it, a folder
+ *  scan when it does not. The scan stays because it is the reference
+ *  behaviour — if the index ever disagrees with the folder, the folder wins
+ *  (the index is rebuilt from it). */
 export function listAssets(filter: AssetFilter = {}): AssetListItem[] {
+	const indexed = queryShelf({ courseId: filter.courseId, kind: filter.kind, limit: 500 });
+	if (indexed) return indexed.rows;
 	let names: string[];
 	try {
 		names = fs.readdirSync(PATHS.assets);
@@ -76,6 +97,47 @@ export function listAssets(filter: AssetFilter = {}): AssetListItem[] {
 		out.push(toAssetListItem(asset));
 	}
 	return out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+}
+
+/**
+ * One page of the shelf for a caller that asks questions rather than lists:
+ * a bounded page plus the true total, so "3 of 412" costs the same as
+ * "1 of 1". Falls back to filtering a full scan when there is no index.
+ */
+export function pageAssets(options: ShelfQuery): ShelfPage {
+	const indexed = queryShelf(options);
+	if (indexed) return indexed;
+	const all = listAssets({ courseId: options.courseId, kind: options.kind }).filter((row) => {
+		if (options.format && row.format !== options.format) return false;
+		if (options.since && row.createdAt < options.since) return false;
+		const query = options.query?.trim().toLowerCase();
+		if (!query) return true;
+		const asset = openAsset(row.id);
+		const haystack = `${row.title}\n${(row.tags ?? []).join(" ")}\n${asset?.format === "png" ? "" : (asset?.content ?? "").slice(0, 400)}`;
+		return haystack.toLowerCase().includes(query);
+	});
+	if (options.order === "oldest") all.reverse();
+	const offset = Math.max(0, Math.floor(options.offset ?? 0));
+	const limit = Math.max(1, Math.floor(options.limit ?? 20));
+	return { rows: all.slice(offset, offset + limit), total: all.length };
+}
+
+/** Fixed-shape shelf aggregates (see asset-index.ts); null without an index. */
+export function getShelfStats(): ShelfStats | null {
+	return shelfStats();
+}
+
+/** The raw bytes behind a png asset's data URL, or null. */
+export function assetImageBytes(asset: Asset): Buffer | null {
+	if (asset.format !== "png") return null;
+	const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec((asset.content ?? "").trim());
+	const payload = match?.[1];
+	if (!payload) return null;
+	try {
+		return Buffer.from(payload, "base64");
+	} catch {
+		return null;
+	}
 }
 
 export interface CreateAssetInput {
@@ -115,6 +177,7 @@ export function createAsset(input: CreateAssetInput): CreateAssetResult {
 		...(input.tags && input.tags.length ? { tags: input.tags.slice(0, 24) } : {}),
 	};
 	writeFileAtomicSync(assetPath(asset.id), JSON.stringify(asset));
+	indexAsset(asset);
 	return { ok: true, asset };
 }
 
@@ -132,6 +195,7 @@ export function updateAsset(
 	}
 	if (patch.tags !== undefined) next.tags = patch.tags.slice(0, 24);
 	writeFileAtomicSync(assetPath(id), JSON.stringify(next));
+	indexAsset(next);
 	return next;
 }
 
@@ -139,6 +203,7 @@ export function deleteAsset(id: string): boolean {
 	if (!isAssetId(id)) return false;
 	try {
 		fs.unlinkSync(assetPath(id));
+		forgetAsset(id);
 		return true;
 	} catch {
 		return false;

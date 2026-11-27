@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
 import { PanelRightCloseIcon, PanelRightOpenIcon, Trash2Icon } from "lucide-react";
 import { OverlayScrollArea } from "@/components/overlay-scroll";
 import { useFeatures } from "@/components/features-provider";
 import { CitationPane } from "@/components/right-shelf/citation-pane";
+import { AssetPreviewCard, type PreviewAnchor } from "@/components/right-shelf/asset-preview";
 import { LH_ASSET_MIME, useRightShelf, type AssetDragPayload } from "@/components/right-shelf/right-shelf-context";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
@@ -96,6 +97,30 @@ export function RightShelf() {
 	}>>([]);
 	const [reviewLoading, setReviewLoading] = useState(false);
 	const [kindFilter, setKindFilter] = useState<AssetKind | "all">("all");
+	// Hover preview (2026-11-27): the row truncates its title, so a short dwell
+	// opens a native-looking card with the real title and a preview of content.
+	const [preview, setPreview] = useState<PreviewAnchor | null>(null);
+	const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const schedulePreview = useCallback((id: string, el: HTMLElement) => {
+		if (previewTimer.current) clearTimeout(previewTimer.current);
+		previewTimer.current = setTimeout(() => {
+			const rect = el.getBoundingClientRect();
+			setPreview({ id, rect: { top: rect.top, left: rect.left, height: rect.height } });
+		}, 300);
+	}, []);
+	const cancelPreview = useCallback(() => {
+		if (previewTimer.current) clearTimeout(previewTimer.current);
+		previewTimer.current = null;
+		setPreview(null);
+	}, []);
+	useEffect(() => {
+		const onScroll = () => {
+			if (previewTimer.current) clearTimeout(previewTimer.current);
+			setPreview(null);
+		};
+		window.addEventListener("scroll", onScroll, true);
+		return () => window.removeEventListener("scroll", onScroll, true);
+	}, []);
 	const [dropActive, setDropActive] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -432,6 +457,11 @@ export function RightShelf() {
 												<div
 													key={asset.id}
 													data-testid={`shelf-asset-${asset.id}`}
+													title={asset.title}
+													onMouseEnter={(event) => schedulePreview(asset.id, event.currentTarget)}
+													onMouseLeave={cancelPreview}
+													onFocus={(event) => schedulePreview(asset.id, event.currentTarget)}
+													onBlur={cancelPreview}
 													className="group flex items-center justify-between gap-2 px-3 py-2 transition-colors hover:bg-accent"
 												>
 													<div className="min-w-0 flex-1">
@@ -460,7 +490,9 @@ export function RightShelf() {
 						</>
 					)}
 				</div>
-			</aside>
+				{preview && <AssetPreviewCard anchor={preview} onClose={cancelPreview} />}
+		</aside>
 		</>
 	);
 }
+

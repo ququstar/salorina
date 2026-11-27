@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Source_Sans_3 } from "next/font/google";
+import localFont from "next/font/local";
 import { connection } from "next/server";
 import "katex/dist/katex.min.css";
 import "./globals.css";
@@ -14,10 +14,24 @@ import UpdateBanner from "@/components/update-banner";
 import { PluginsProvider } from "@/components/plugins";
 import { readThemeBoot } from "@/src/server";
 
-// Chrome = JetBrains Mono, teaching prose = Source Sans 3, titles = CMU
-// Serif (the bundled lh-cmu @font-face in globals.css — no CDN).
-const ui = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
-const prose = Source_Sans_3({ subsets: ["latin"], variable: "--font-sans3" });
+// Chrome = JetBrains Mono, teaching prose = Source Sans 3. These two used to
+// come from next/font/google, which downloads at BUILD time — impossible here
+// (fonts.googleapis.com is unreachable) and fragile for anyone rebuilding the
+// fork offline. The same woff2 files now ship from the @fontsource packages in
+// node_modules, so the build is offline-safe AND the typography is unchanged.
+// Titles keep the bundled lh-cmu face (already local).
+const ui = localFont({
+	src: "../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2",
+	variable: "--font-jetbrains",
+	display: "swap",
+	weight: "100 800",
+});
+const prose = localFont({
+	src: "../node_modules/@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2",
+	variable: "--font-sans3",
+	display: "swap",
+	weight: "200 900",
+});
 
 export const metadata: Metadata = {
 	title: "Learning Harness",
@@ -64,3 +78,4 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 		</html>
 	);
 }
+
