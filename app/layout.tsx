@@ -34,7 +34,11 @@ const prose = localFont({
 });
 
 export const metadata: Metadata = {
-	title: "Learning Harness",
+	// Salt fork (2026-11-28): the window title carried the upstream project's
+	// name into a product that is called something else on the desktop. The
+	// page <title> wins over the shell's BrowserWindow title, so this line IS
+	// the title the learner sees in the taskbar.
+	title: "Salorina",
 	description: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
 };
 
