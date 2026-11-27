@@ -1,0 +1,88 @@
+/* Charts: theme-following SVG. Every color is a token with a fallback, so the
+   picture inherits the app's palette (and any user override) without the
+   renderer knowing an appearance system exists. */
+
+.lh-chart {
+	display: block;
+	width: 100%;
+	height: auto;
+	max-height: 460px;
+	margin: 0.5rem 0;
+	font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+	--chart-accent: var(--foreground, #111827);
+	--chart-muted: var(--muted-foreground, #6b7280);
+	--chart-warm: #c2410c;
+	--chart-cool: #0e7490;
+	--chart-ink: var(--foreground, #111827);
+}
+
+.lh-chart__grid {
+	stroke: var(--border, currentColor);
+	stroke-opacity: 0.28;
+	stroke-width: 1;
+	stroke-dasharray: 2 4;
+}
+
+.lh-chart__axis {
+	stroke: var(--chart-muted);
+	stroke-width: 1.25;
+}
+
+.lh-chart__tick,
+.lh-chart__label,
+.lh-chart__legend,
+.lh-chart__note {
+	fill: var(--chart-muted);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.lh-chart__title {
+	fill: var(--foreground, currentColor);
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.lh-chart__label {
+	font-size: 13px;
+}
+
+.lh-chart__note {
+	font-size: 12px;
+}
+
+.lh-chart__line {
+	stroke-width: 2.25;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.lh-chart__line--dashed {
+	stroke-dasharray: 6 5;
+}
+
+.lh-chart__point {
+	stroke: var(--background, #fff);
+	stroke-width: 1.5;
+}
+
+.lh-chart__marker {
+	fill: var(--chart-warm);
+	stroke: var(--background, #fff);
+	stroke-width: 1.5;
+}
+
+.lh-chart__bar {
+	opacity: 0.85;
+}
+
+.lh-chart-error {
+	margin: 0.5rem 0;
+	padding: 0.6rem 0.75rem;
+	border-left: 3px solid var(--chart-warm, #c2410c);
+	background: color-mix(in srgb, var(--chart-warm, #c2410c) 8%, transparent);
+	font-size: 12.5px;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

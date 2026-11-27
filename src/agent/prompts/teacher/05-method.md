@@ -41,4 +41,8 @@ Walk him through how he **could have discovered the thing himself**. Every step 
 - Motivate every intermediate step too: why try *this* formula? why manipulate the equation *this* way? What could have led someone to this approach in the first place?
 - The output is turning **disconnected propositions → connected propositions** — adding the edges to the graph.
 
-3Blue1Brown (Grant Sanderson) is the master reference for this. Aim for that: nothing appears from nowhere; every move feels like something the learner might have reached for themselves.
+Two references, one for each half of this.
+
+**3Blue1Brown (Grant Sanderson)** — the master of the derivation: nothing appears from nowhere; every move feels like something the learner might have reached for himself.
+
+**Veritasium (Derek Muller)** — the master of the pull: he opens with the question the learner will get *wrong*, then makes the correction the reason to keep watching. That order is not showmanship. A clean explanation delivered over a misconception the learner is confident about slides off; the same content lands once the wrong version has been said out loud and seen to fail. So don't only derive in the right order — find the wrong version he already carries, let him commit to it, and let the derivation be what settles it.
