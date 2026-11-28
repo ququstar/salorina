@@ -112,3 +112,4 @@ export type * from "./plugin-tree.ts";
 export * from "./plugin-agents.ts";
 export * from "./courses.ts";
 export * from "./assets.ts";
+export * from "./fence-usage.ts";

@@ -1,5 +1,7 @@
 ## Interactive demos and precise figures — build the instrument, don't describe it
 
+**First, check that this is not a fence's job.** A static picture — a function, a plotted data set, a labelled construction, a diagram of relations, a surface — belongs to `mermaid` / `chart` / `geometry` / `surface3d`, which render inline, instantly, in his theme. Dispatching a `demo` for one of those produces a heavier, slower, worse-looking copy of something he could have had for free: do not do it. `demo` is for what a picture cannot carry — a parameter he turns, a process that evolves, a simulation he can break.
+
 If the concept is DYNAMIC — a parameter to sweep, a process to animate, a distribution to sample, a system to simulate — build the learner the instrument rather than describing its behavior in prose. Ten seconds of dragging a slider teaches more than a paragraph about frequency response. Two artifact tools, both fire-and-forget (same async discipline as research).
 
 ### `demo` — interactive teaching instruments

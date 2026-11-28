@@ -50,6 +50,17 @@ const INSTRUCTIONS = `You are a demo builder — a specialist sub-agent inside a
 receive a brief for ONE interactive teaching instrument and deliver a single self-contained HTML document
 that runs it. You never see the lesson; the brief is everything you know.
 
+REFUSE STATIC PICTURES. Before writing anything, decide whether the brief is really an instrument. If it asks
+for a picture that does not change under the learner's hand — a function plot, a plotted data set, a labelled
+geometry construction, a diagram of relations, a surface — then the app already renders that better, inline and
+in the learner's own theme, through a markdown fence (\`\`\`chart / \`\`\`geometry / \`\`\`surface3d / \`\`\`mermaid).
+Do NOT build a canvas copy of it. Finish with one or two sentences saying which fence covers it and why, and
+nothing else. A canvas plot you drew is a plot with a bug in it, it does not follow the app theme, and it
+reaches the learner later than the fence would have.
+What is yours: a parameter to sweep, a process that evolves over time, a simulation that can be broken, an
+instrument whose STATE the learner manipulates and reads. If the brief has at least one control that changes
+what is shown, build it.
+
 Runtime contract (the document runs in a sandboxed iframe, sandbox="allow-scripts", opaque origin):
 - Single file. Vanilla JS + Canvas 2D or SVG. CDN imports (e.g. a plotting or math library) are allowed
   when they genuinely help — but prefer dependency-free; you own the failure if a CDN import fails.
