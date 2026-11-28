@@ -59,6 +59,8 @@ export interface SynthesisStudioProps {
 	onStop?: () => void;
 	onBackToSelecting?: () => void;
 	onUnlockWithLearnerDraft: (learnerDraft: string, alsoAskDiff: boolean) => void;
+	/** Re-ask the teacher for a draft after a failed turn (stage 2 only). */
+	onRetryTeacherDraft?: () => void;
 	onUpdateFinalDoc: (doc: string) => void;
 	onUpdateExportTitle: (title: string) => void;
 	onSendCompareFollowUp: (followUp: string) => void;
@@ -88,6 +90,7 @@ export function SynthesisStudio({
 	onFollowUpValueChange,
 	onStop,
 	onUnlockWithLearnerDraft,
+	onRetryTeacherDraft,
 	onUpdateFinalDoc,
 	onUpdateExportTitle,
 	onSendCompareFollowUp,
@@ -347,13 +350,19 @@ export function SynthesisStudio({
 								<>
 									<button
 										type="button"
-										data-testid="organize-skip-veil-btn"
-										disabled={compacting || !teacherReady}
-										onClick={() => void submitUnlock(false, true)}
+										data-testid={teacherReady ? "organize-skip-veil-btn" : "organize-retry-teacher-btn"}
+										disabled={compacting || (teacherReady && !teacherReady)}
+										onClick={teacherReady ? () => void submitUnlock(false, true) : () => onRetryTeacherDraft?.()}
 										className="cursor-pointer rounded-sm px-2 py-1 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
 									>
 										<EyeOffIcon className="mr-1 inline size-3" />
-										{zh ? "先直接看老师草稿" : "Skip & reveal draft"}
+										{teacherReady
+											? zh
+												? "先直接看老师草稿"
+												: "Skip & reveal draft"
+											: zh
+												? "让老师重写一次"
+												: "Ask the teacher again"}
 									</button>
 									<button
 										type="button"

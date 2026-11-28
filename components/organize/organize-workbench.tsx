@@ -141,6 +141,7 @@ export function OrganizeWorkbench({
 	 * mode 发起整理 does NOT call the model: the stage machine still advances and a
 	 * clearly-labelled placeholder teacher draft stands in, so the UI can be walked.
 	 */
+	const lastInstructionRef = useRef("");
 	const [demoMode, setDemoMode] = useState(false);
 	useEffect(() => {
 		try {
@@ -297,6 +298,7 @@ export function OrganizeWorkbench({
 
 	const handleStartOrganize = useCallback(
 		(instruction: string) => {
+			lastInstructionRef.current = instruction;
 			setFocusedMaterialId(null);
 			setPendingSideAskId(null);
 			const suggestedTitle =
@@ -315,6 +317,23 @@ export function OrganizeWorkbench({
 		},
 		[selectedMaterials, sessionTitle, zh, messages.length, locale, onSendText],
 	);
+
+	/** Owner ask 2026-11-28: a failed teacher turn must be recoverable without
+	 *  leaving stage 2 and re-staging everything. */
+	const handleRetryTeacherDraft = useCallback(() => {
+		setFocusedMaterialId(null);
+		setPendingSideAskId(null);
+		setState((prev) => startOrganizeSynthesis(prev, messages.length, prev.exportTitle));
+		if (!demoMode) {
+			onSendText(
+				formatOrganizeStartPayload({
+					selectedMaterials,
+					instruction: lastInstructionRef.current,
+					locale,
+				}),
+			);
+		}
+	}, [demoMode, locale, messages.length, onSendText, selectedMaterials]);
 
 	const handleSendSideAsk = useCallback(
 		(material: OrganizeMaterialItem, question: string) => {
@@ -571,6 +590,7 @@ export function OrganizeWorkbench({
 							onStop={onStop}
 							onBackToSelecting={() => void handleBackToSelecting()}
 							onUnlockWithLearnerDraft={handleUnlockWithLearnerDraft}
+							onRetryTeacherDraft={handleRetryTeacherDraft}
 							onUpdateFinalDoc={(finalDoc) =>
 								setState((prev) => ({ ...prev, finalDoc }))
 							}
