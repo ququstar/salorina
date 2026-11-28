@@ -60,7 +60,7 @@ import { MicroPromptRail } from "@/components/micro-prompt-rail";
 import { FeynmanDock } from "@/components/feynman-dock";
 import { activeTeachBackOf, type ActiveTeachBack } from "@/lib/teach-back-state";
 import { ReviewDock, ReviewSummaryCard } from "@/components/review-dock";
-import { ReviewWorkbench } from "@/components/review/review-workbench";
+import { ReviewWorkbench, toReviewMarginDictation } from "@/components/review/review-workbench";
 import { OrganizeWorkbench } from "@/components/organize/organize-workbench";
 import { activeReviewDeckOf, parseReviewDeckSubmission, type ActiveReviewDeck } from "@/lib/review-deck-state";
 import type { CourseType } from "@/src/core";
@@ -1694,6 +1694,18 @@ export function Chat({
 
 	usePluginShortcutPage(`/chat/${encodeURIComponent(chatId)}`, captureActionContext);
 
+	// Review workbench (M2 REV-1): the tutor margin dictates into its own
+	// `review-margin` destination instead of the composer's `main` — same
+	// shared recorder, no capture leakage. The margin draft lives in
+	// ReviewWorkbench (one buffer for speech, folding and submit); it
+	// publishes its appender through this ref, which the scoped controller
+	// reads at flush time.
+	const reviewMarginAppendRef = useRef<((text: string) => void) | null>(null);
+	const reviewMarginDictation = useMemo(
+		() => (isReviewMode ? toReviewMarginDictation(recording, (text) => reviewMarginAppendRef.current?.(text)) : undefined),
+		[isReviewMode, recording],
+	);
+
 	return (
 		<ChatActionsContext.Provider
 			value={{
@@ -1854,12 +1866,13 @@ export function Chat({
 						messages={reviewMarginMessages}
 						busy={busy}
 						activeReviewDeck={activeReviewDeck}
-						onSendText={(text) => {
-							void prepareText(text);
-						}}
+						onSendText={(text) => prepareText(text)}
 						onSubmitReviewDeck={(formatted) => {
 							void prepareText(formatted);
 						}}
+						dictation={reviewMarginDictation}
+						onStop={abortInFlightTurn}
+						marginDraftAppendRef={reviewMarginAppendRef}
 					/>
 				) : isOrganizeMode ? (
 					<OrganizeWorkbench

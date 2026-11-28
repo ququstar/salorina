@@ -5,6 +5,7 @@ import { BranchWaterfallRail } from "@/components/review/branch-waterfall";
 import { CornerDeck, type CornerCard } from "@/components/review/corner-deck";
 import { DeskSurface } from "@/components/review/desk-surface";
 import { TutorMargin, type ReviewMarginMessage } from "@/components/review/tutor-margin";
+import { joinDictation, type Dictation } from "@/components/dictation";
 import {
 	buildReviewMaterialTree,
 	formatReviewTurnPayload,
@@ -18,14 +19,76 @@ import type { ActiveReviewDeck } from "@/lib/review-deck-state";
 import { useLocale } from "@/lib/i18n/locale-context";
 import type { AssetListItem, ChatListItem } from "@/src/core";
 
+/** The tutor margin's dictation destination: one shared recorder, addressed so
+ *  margin speech never leaks into the main composer's draft. */
+export const REVIEW_MARGIN_DESTINATION = "review-margin";
+
+/**
+ * Scope the page's raw `useDictation` controller to the tutor margin
+ * (`"review-margin"`). Mirrors `components/organize/organize-dictation.tsx`:
+ * `toggleFor` starts capture on the margin destination, `finishFor` flushes
+ * the spoken tail into it, and a run owned by another destination keeps this
+ * bar idle + blocked instead of stealing it.
+ */
+export function toReviewMarginDictation(raw: Dictation, append: (text: string) => void): Dictation {
+	const owns = raw.destinationId === REVIEW_MARGIN_DESTINATION;
+	const blocked = raw.active && !owns;
+	// Explicit surface, no `...raw` spread (F5): the raw `stop`/`toggleFor`/
+	// `finishFor` act on WHATEVER destination records, so leaking them would
+	// let the margin stop another surface's speech. Everything here is
+	// owns/blocked-guarded and routed through the `review-margin` destination.
+	return {
+		destinationId: REVIEW_MARGIN_DESTINATION,
+		phase: owns ? raw.phase : "idle",
+		active: owns && raw.active,
+		blocked,
+		error: owns ? raw.error : null,
+		levelRef: raw.levelRef,
+		toggle: () => {
+			if (blocked) return;
+			// B1 (R2 reviewer): `owns` stays true after a run ends because the raw
+			// controller never resets `destinationId` (dictation.tsx:555). A bare
+			// `raw.toggle()` then means `toggleFor()` → `start(undefined)` →
+			// `{id:"main"}`, so a SECOND dictation in the review session would
+			// record into the hidden main composer. Only an ACTIVE owned run may
+			// be toggled off; anything else re-claims the margin destination.
+			if (owns && raw.active) raw.toggle();
+			else raw.toggleFor({ id: REVIEW_MARGIN_DESTINATION, append });
+		},
+		finish: () => (owns ? raw.finishFor(REVIEW_MARGIN_DESTINATION) : Promise.resolve()),
+		cancel: () => {
+			if (owns) raw.cancel();
+		},
+		stop: () => {
+			if (owns) raw.stop();
+		},
+		toggleFor: () => {
+			if (!blocked) raw.toggleFor({ id: REVIEW_MARGIN_DESTINATION, append });
+		},
+		finishFor: () => (owns ? raw.finishFor(REVIEW_MARGIN_DESTINATION) : Promise.resolve()),
+		clearError: () => {
+			if (owns) raw.clearError();
+		},
+	};
+}
+
 export interface ReviewWorkbenchProps {
 	chatId: string;
 	courseId?: string;
 	messages: readonly ReviewMarginMessage[];
 	busy: boolean;
 	activeReviewDeck: ActiveReviewDeck | null;
-	onSendText: (text: string) => void;
+	/** Returns the host's verdict: `false` means the interjection was refused
+	 *  (chat.tsx `prepareText`), so the margin keeps its draft (R2 item 6). */
+	onSendText: (text: string) => unknown;
 	onSubmitReviewDeck: (formatted: string) => void;
+	/** REV-1: page-owned `review-margin`-scoped dictation controller. */
+	dictation?: Dictation;
+	/** REV-2: abort the in-flight turn from the margin composer. */
+	onStop?: () => void;
+	/** REV-1 bridge: the host's scoped dictation appends through this ref, so
+	 *  speech lands in the same draft the composer, folding and submit use. */
+	marginDraftAppendRef?: { current: ((text: string) => void) | null };
 }
 
 /**
@@ -43,6 +106,9 @@ export function ReviewWorkbench({
 	activeReviewDeck,
 	onSendText,
 	onSubmitReviewDeck,
+	dictation,
+	onStop,
+	marginDraftAppendRef,
 }: ReviewWorkbenchProps) {
 	const { locale } = useLocale();
 
@@ -54,6 +120,34 @@ export function ReviewWorkbench({
 	const [activeMaterialId, setActiveMaterialId] = useState<string | null>(null);
 	const [attachedSources, setAttachedSources] = useState<AttachedContextSource[]>([]);
 	const [marginCollapsed, setMarginCollapsed] = useState(false);
+	/** REV-1 / draft lifting (M2): the tutor margin's draft lives HERE so
+	 *  dictation (`append`), folding (the composer stays mounted) and submit
+	 *  all share ONE buffer. A ref mirrors it because a dictation flush lands
+	 *  synchronously inside the finish() await — before React commits the new
+	 *  value — and a submit must never send the pre-flush text. */
+	const [marginDraft, setMarginDraftState] = useState("");
+	const marginDraftRef = useRef("");
+	const setMarginDraft = useCallback((value: string) => {
+		marginDraftRef.current = value;
+		setMarginDraftState(value);
+	}, []);
+	const readMarginDraft = useCallback(() => marginDraftRef.current, []);
+	const appendToMarginDraft = useCallback(
+		(text: string) => {
+			setMarginDraft(joinDictation(marginDraftRef.current, text));
+		},
+		[setMarginDraft],
+	);
+
+	// Publish the appender for the page's `review-margin` dictation controller,
+	// and drop it on unmount (F3): a late flush must never write into a dead draft.
+	useEffect(() => {
+		if (!marginDraftAppendRef) return;
+		marginDraftAppendRef.current = appendToMarginDraft;
+		return () => {
+			if (marginDraftAppendRef.current === appendToMarginDraft) marginDraftAppendRef.current = null;
+		};
+	}, [marginDraftAppendRef, appendToMarginDraft]);
 
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -323,7 +417,7 @@ export function ReviewWorkbench({
 				attachedSources,
 				locale,
 			});
-			onSendText(payload);
+			return onSendText(payload);
 		},
 		[attachedSources, locale, onSendText],
 	);
@@ -383,6 +477,11 @@ export function ReviewWorkbench({
 						)
 					}
 					onSendText={handleDirectSend}
+					dictation={dictation}
+					onStop={onStop}
+					draft={marginDraft}
+					onDraftChange={setMarginDraft}
+					readDraft={readMarginDraft}
 					onJumpToAnchor={(materialTitle, blockIndex) => {
 						const match = deskMaterials.find((m) => m.title === materialTitle);
 						if (!match) return;

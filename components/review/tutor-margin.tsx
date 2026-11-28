@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowUpIcon, CornerUpLeftIcon, PanelRightCloseIcon, PanelRightOpenIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpIcon, CornerUpLeftIcon, PanelRightCloseIcon, PanelRightOpenIcon, SquareIcon } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { BrailleSpinner } from "@/components/braille-spinner";
+import { DictationBar, type Dictation } from "@/components/dictation";
 import { OverlayScrollArea } from "@/components/overlay-scroll";
+import { actionForBinding, eventBinding } from "@/src/core";
 import type { AttachedContextSource } from "@/lib/review-workbench";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { cn } from "@/lib/utils";
@@ -23,8 +25,20 @@ export interface TutorMarginProps {
 	collapsed: boolean;
 	onToggleCollapsed: () => void;
 	onToggleSource: (id: string) => void;
-	onSendText: (text: string) => void;
+	onSendText: (text: string) => unknown;
 	onJumpToAnchor?: (materialTitle: string, blockIndex: number) => void;
+	/** REV-2: abort the in-flight turn (`busy && !draft.trim()` → Stop). */
+	onStop?: () => void;
+	/** REV-1: `review-margin`-scoped dictation (native mic + RMS meter). */
+	dictation?: Dictation;
+	/** Draft lifted to `ReviewWorkbench` (REV-1/draft lifting); without these
+	 *  props the composer owns a local draft, so the component still renders
+	 *  standalone in tests. */
+	draft?: string;
+	onDraftChange?: (value: string) => void;
+	/** Synchronous read of the live draft — a dictation flush lands before the
+	 *  re-render, and a submit must never send the pre-flush text. */
+	readDraft?: () => string;
 }
 
 function parseAnchorHeader(text: string): { mode: string; title: string; blockIndex: number; body: string } | null {
@@ -62,17 +76,66 @@ export function TutorMargin({
 	onToggleSource,
 	onSendText,
 	onJumpToAnchor,
+	onStop,
+	dictation,
+	draft: draftProp,
+	onDraftChange,
+	readDraft,
 }: TutorMarginProps) {
 	const { t } = useLocale();
-	const [draft, setDraft] = useState("");
+	// Controlled when the workbench owns the draft; locally owned otherwise so
+	// the composer still works when rendered on its own.
+	const [localDraft, setLocalDraft] = useState("");
+	const draft = draftProp ?? localDraft;
+	const draftRef = useRef(draft);
+	draftRef.current = draft;
+	const changeDraft = (value: string) => {
+		draftRef.current = value;
+		if (onDraftChange) onDraftChange(value);
+		else setLocalDraft(value);
+	};
 	const reducedMotion = useReducedMotion();
 
-	const submit = () => {
-		const trimmed = draft.trim();
-		if (!trimmed || busy) return;
-		setDraft("");
-		onSendText(trimmed);
+	const submit = async () => {
+		if (busy && !(readDraft?.() ?? draftRef.current).trim()) return;
+		// REV-1: flush the spoken tail into the draft BEFORE building the
+		// payload (organize-workbench's back-to-selecting does the same).
+		if (dictation?.active) {
+			try {
+				await dictation.finish();
+			} catch {
+				return; // canceled mid-flush: never send a stale draft
+			}
+		}
+		const sent = readDraft?.() ?? draftRef.current;
+		if (!sent.trim()) return;
+		// R2 item 6: the host can REFUSE the interjection (chat.tsx:874-878
+		// `prepareText` → `Promise.resolve(false)` for pendingRef / pluginOwnsDock
+		// / activeProblem / compacting). Only clear on acceptance, or the
+		// dictated tail would be swallowed silently.
+		const accepted = await onSendText(sent.trim());
+		if (accepted === false) return;
+		changeDraft("");
 	};
+
+	// F1 (R2): while the review surface is mounted, ⌘D belongs to the margin.
+	// The global manager (keyboard-shortcuts.tsx:168) listens in the BUBBLE
+	// phase; claiming in the CAPTURE phase runs first and stops it, so
+	// `lh:kbd-toggle-dictation` never fires — that event only toggles the
+	// PRIMARY controller (dictation.tsx:122-130), i.e. the hidden main composer.
+	useEffect(() => {
+		if (!dictation) return;
+		const claim = (event: KeyboardEvent) => {
+			if (event.defaultPrevented) return;
+			if (actionForBinding(eventBinding(event)) !== "toggle-dictation") return;
+			event.preventDefault();
+			event.stopPropagation();
+			if (dictation.blocked) return; // never fall through to "main"
+			dictation.toggle();
+		};
+		window.addEventListener("keydown", claim, true);
+		return () => window.removeEventListener("keydown", claim, true);
+	}, [dictation]);
 
 	const enabledSourceCount = attachedSources.filter((source) => source.enabled).length;
 
@@ -141,25 +204,48 @@ export function TutorMargin({
 						value={draft}
 						data-testid="review-margin-input"
 						placeholder={t("reviewDesk.margin.placeholder")}
-						onChange={(e) => setDraft(e.target.value)}
+						onChange={(e) => changeDraft(e.target.value)}
 						onKeyDown={(e) => {
+							// IME: the repo convention (plugin-question-keys.ts:24) —
+							// some Chromium/Safari paths report keyCode 229 with
+							// isComposing false. Enter commits the composition, never
+							// the message.
+							if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
 							if (e.key === "Enter" && !e.shiftKey) {
 								e.preventDefault();
-								submit();
+								void submit();
 							}
 						}}
-						className="w-full resize-none border-0 bg-transparent text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60"
+						className="field-sizing-content lh-input max-h-48 w-full resize-none border-0 bg-transparent leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60"
 					/>
-					<div className="flex items-center justify-end">
-						<button
-							type="button"
-							data-testid="review-margin-send"
-							disabled={busy || !draft.trim()}
-							onClick={submit}
-							className="inline-flex cursor-pointer items-center gap-1 rounded-[3px] bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
-						>
-							<ArrowUpIcon className="size-3" />
-						</button>
+					<div className="flex items-center justify-between gap-2">
+						<div className="flex min-w-0 items-center">
+							{dictation ? <DictationBar dictation={dictation} editorial /> : null}
+						</div>
+						<div className="flex shrink-0 items-center gap-1">
+							{busy && !draft.trim() && onStop ? (
+								<button
+									type="button"
+									data-testid="review-margin-stop"
+									aria-label={t("dictation.stop")}
+									title={t("dictation.stop")}
+									onClick={onStop}
+									className="inline-flex cursor-pointer items-center gap-1 rounded-[3px] bg-destructive/10 px-2 py-1 text-[11px] font-medium text-destructive transition-colors hover:bg-destructive/20"
+								>
+									<SquareIcon className="size-3" fill="currentColor" />
+								</button>
+							) : (
+								<button
+									type="button"
+									data-testid="review-margin-send"
+									disabled={!draft.trim()}
+									onClick={() => void submit()}
+									className="inline-flex cursor-pointer items-center gap-1 rounded-[3px] bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+								>
+									<ArrowUpIcon className="size-3" />
+								</button>
+							)}
+						</div>
 					</div>
 				</div>
 
