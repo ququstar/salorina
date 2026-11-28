@@ -1010,38 +1010,6 @@ function SessionsSidebar({
 						<span className="min-w-0 flex-1 truncate text-left">{t("nav.newSection")}</span>
 						<ChevronDownIcon className={cn("size-3 shrink-0 transition-transform", createOpen && "rotate-180")} />
 					</button>
-					{createOpen && (
-						<div
-							data-testid="new-section-menu"
-							className="mb-1 flex flex-col gap-0.5 rounded-md border border-border/60 bg-background p-1"
-						>
-							<span className="lh-label-zh-auto px-2 pt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground/70">
-								{t("nav.newSectionType")}
-							</span>
-							{ORDERED_COURSE_MODES.map((spec) => (
-								<button
-									key={spec.type}
-									type="button"
-									data-testid={`new-section-${spec.type}`}
-									onClick={() => createSection(spec.type)}
-									className="flex items-center justify-between rounded-md px-2 py-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-								>
-									<span>{t(`courseType.${spec.type}` as MessageKey)}</span>
-									{lastCourse ? (
-										<span className="ml-2 font-mono text-[10px] tabular-nums text-muted-foreground/60">
-											→ {lastCourse.name}
-										</span>
-									) : null}
-								</button>
-							))}
-							<p className="mt-0.5 border-t border-border/60 px-2 pt-1 text-[10px] leading-relaxed text-muted-foreground/70">
-								{lastCourse
-									? t("nav.newSectionRemembered", { course: lastCourse.name })
-									: t("nav.newSectionUnfiled")}
-								<span className="block">{t("nav.newSectionHint")}</span>
-							</p>
-						</div>
-					)}
 					<button
 						type="button"
 						data-testid="command-palette-trigger"
@@ -1056,6 +1024,44 @@ function SessionsSidebar({
 						</kbd>
 					</button>
 				</PluginSidebarActions>
+
+				{/* The create menu must live OUTSIDE PluginSidebarActions: that wrapper is
+				    `max-h-[10.25rem] overflow-y-auto` (plugin-chrome.tsx), so a menu inside
+				    it gets clipped and the hint needs a wheel to reach — the owner's
+				    "提示就被吞了". Here it is a normal block: opening it pushes the whole
+				    session column (search, filter, tree) down instead. */}
+				{createOpen && (
+					<div
+						data-testid="new-section-menu"
+						className="mx-3 mb-2 flex shrink-0 flex-col gap-0.5 rounded-md border border-border/60 bg-background p-1"
+					>
+						<span className="lh-label-zh-auto px-2 pt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground/70">
+							{t("nav.newSectionType")}
+						</span>
+						{ORDERED_COURSE_MODES.map((spec) => (
+							<button
+								key={spec.type}
+								type="button"
+								data-testid={`new-section-${spec.type}`}
+								onClick={() => createSection(spec.type)}
+								className="flex items-center justify-between rounded-md px-2 py-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							>
+								<span>{t(`courseType.${spec.type}` as MessageKey)}</span>
+								{lastCourse ? (
+									<span className="ml-2 font-mono text-[10px] tabular-nums text-muted-foreground/60">
+										→ {lastCourse.name}
+									</span>
+								) : null}
+							</button>
+						))}
+						<p className="mt-0.5 border-t border-border/60 px-2 pt-1 text-[10px] leading-relaxed text-muted-foreground/70">
+							{lastCourse
+								? t("nav.newSectionRemembered", { course: lastCourse.name })
+								: t("nav.newSectionUnfiled")}
+							<span className="block">{t("nav.newSectionHint")}</span>
+						</p>
+					</div>
+				)}
 
 				<div className="mx-3 mb-2 flex items-center gap-2">
 					<span className="lh-label-zh-auto text-xs uppercase tracking-widest text-muted-foreground/70">{t("nav.sessions")}</span>
