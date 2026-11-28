@@ -1058,6 +1058,25 @@ function SessionsSidebar({
 							{lastCourse
 								? t("nav.newSectionRemembered", { course: lastCourse.name })
 								: t("nav.newSectionUnfiled")}
+							{lastCourse ? (
+								<button
+									type="button"
+									data-testid="new-section-target-reset"
+									onClick={() => {
+										// Clearing the memory here is the direct path back to 未归类;
+										// previously the only way was moving a session out of its course.
+										try {
+											window.localStorage.removeItem(LAST_COURSE_KEY);
+										} catch {
+											// no storage: the in-memory clear below still applies
+										}
+										setLastCourseId(null);
+									}}
+									className="ml-1 cursor-pointer rounded-sm underline decoration-dotted underline-offset-2 hover:text-foreground"
+								>
+									{t("nav.newSectionReset")}
+								</button>
+							) : null}
 							<span className="block">{t("nav.newSectionHint")}</span>
 						</p>
 					</div>
