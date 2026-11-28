@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { ToolContentResponse } from "@/components/ai-elements/message";
+import { MaterialViewer, type MaterialViewTarget } from "@/components/material-viewer";
 import {
 	finishDictation,
 	isDictationActive,

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ToolContentResponse } from "@/components/ai-elements/message";
+import { MaterialViewer, type MaterialViewTarget } from "@/components/material-viewer";
 import {
 	finishDictation,
 	isDictationActive,
@@ -109,6 +110,9 @@ export function MaterialStage({
 	const controller = useOptionalInteractionLayers();
 
 	const [hoveredId, setHoveredId] = useState<string | null>(null);
+	/** Right-click opens the ORIGINAL of a material in its own closable window
+	 *  (owner rule 2026-11-28: a title alone does not tell you what it is). */
+	const [viewTarget, setViewTarget] = useState<MaterialViewTarget | null>(null);
 	// Owner report 2026-11-28: the hover summary used to be an in-flow expansion
 	// inside the card, so showing it grew the card and pushed the whole grid row
 	// down. It now floats below the card; this timer just keeps it from blinking
@@ -542,6 +546,18 @@ export function MaterialStage({
 					data-testid={`organize-card-${item.kind}`}
 					data-selected={isSelected ? "true" : "false"}
 					data-focused={isFocused ? "true" : "false"}
+					onContextMenu={(e) => {
+						e.preventDefault();
+						setViewTarget({
+							title: item.title,
+							subtitle: item.subtitle,
+							summary: item.summary,
+							sourceKind: item.sourceKind,
+							refId: item.refId,
+							content: item.inlineContent,
+							imageDataUrl: item.imageDataUrl,
+						});
+					}}
 					onClick={() => onToggleSelect(item.id)}
 					role="button"
 					tabIndex={0}
@@ -813,6 +829,7 @@ export function MaterialStage({
 				dragOver && "bg-primary/5",
 			)}
 		>
+			<MaterialViewer target={viewTarget} onClose={() => setViewTarget(null)} />
 			<OverlayScrollArea
 				scrollRef={stageScrollRef}
 				thumbClassName="rounded-[2px]"
