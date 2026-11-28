@@ -366,6 +366,9 @@ export function OrganizeWorkbench({
 
 	const handleBackToSelecting = useCallback(async () => {
 		if (switchingStageRef.current) return;
+		// Submitted materials are the running draft's input; re-staging mid-turn would
+		// change them underneath the teacher. Stop the turn first.
+		if (busy) return;
 		switchingStageRef.current = true;
 		try {
 			if (dictation?.active || isDictationActive()) {
@@ -385,7 +388,7 @@ export function OrganizeWorkbench({
 		if (mountedRef.current) {
 			setState((prev) => ({ ...prev, stage: "selecting" }));
 		}
-	}, [dictation]);
+	}, [dictation, busy]);
 
 	const handleSendCompareFollowUp = useCallback(
 		(followUp: string) => {
@@ -460,8 +463,20 @@ export function OrganizeWorkbench({
 							<button
 								type="button"
 								data-testid="organize-back-selecting-btn"
+								// Owner rule 2026-11-28: the materials submitted are THIS draft's input.
+								// While the teacher is still writing, walking back to add material would
+								// silently mutate the input of a turn already running — closed until it
+								// settles (stop the turn first to re-stage).
+								disabled={busy}
+								title={
+									busy
+										? zh
+											? "老师正在写这一版。要换材料请先停止这轮"
+											: "The teacher is writing this draft. Stop the turn to re-stage."
+										: undefined
+								}
 								onClick={() => void handleBackToSelecting()}
-								className="flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-border/70 bg-background px-2 py-0.5 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+								className="flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-border/70 bg-background px-2 py-0.5 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
 							>
 								<ArrowLeftIcon className="size-3" />
 								{zh ? "选材" : "Materials"}

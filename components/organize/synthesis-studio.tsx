@@ -305,9 +305,17 @@ const followUpInputRef = useRef(followUpInput);
 					</div>
 
 					<p className="font-ui text-[11px] text-muted-foreground/70">
-						{zh
-							? "想加材料：点上方「← 选材」回去挑（已选的材料会保留），再重新发起整理。"
-							: "To add material: go back with 「← 选材」 — what you staged is kept — then start organizing again."}
+						{busy
+							? zh
+								? "这一版的材料已经交给老师，正在写。要换材料就先停止这轮，再回「选材」重开一版。"
+								: "This draft's materials are already with the teacher. Stop the turn to re-stage and start a new draft."
+							: teacherReady
+								? zh
+									? "材料在这一版就冻结了：改动要先回「选材」重开一版，老师会重新写。"
+									: "Materials are frozen for this draft: go back to re-stage and the teacher writes a fresh one."
+								: zh
+									? "这版没回来。可以「让老师重写一次」；要换材料，先回「选材」重开一版。"
+									: "This draft never arrived. Ask again, or go back to re-stage and start over."}
 					</p>
 
 					{selectedMaterials.length > 0 && (
