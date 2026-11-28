@@ -104,6 +104,25 @@ export function MaterialStage({
 	const controller = useOptionalInteractionLayers();
 
 	const [hoveredId, setHoveredId] = useState<string | null>(null);
+	// Owner report 2026-11-28: the hover summary used to be an in-flow expansion
+	// inside the card, so showing it grew the card and pushed the whole grid row
+	// down. It now floats below the card; this timer just keeps it from blinking
+	// when the pointer crosses the small gap under the card.
+	const hoverCloseRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const cancelHoverClose = () => {
+		if (hoverCloseRef.current) {
+			clearTimeout(hoverCloseRef.current);
+			hoverCloseRef.current = null;
+		}
+	};
+	const scheduleHoverClose = (id: string) => {
+		cancelHoverClose();
+		hoverCloseRef.current = setTimeout(() => {
+			hoverCloseRef.current = null;
+			setHoveredId((cur) => (cur === id ? null : cur));
+		}, 220);
+	};
+	useEffect(() => cancelHoverClose, []);
 	const [masterInput, setMasterInput] = useState("");
 	const [sideDrafts, setSideDrafts] = useState<Record<string, string>>({});
 	const [masterExpanded, setMasterExpanded] = useState(true);
@@ -444,13 +463,24 @@ export function MaterialStage({
 						: FileTextIcon;
 
 		return (
-			<div key={item.id} className="relative flex flex-col">
+			<div
+				key={item.id}
+				className={cn("relative mb-2.5 break-inside-avoid", isHovered && !isFocused && "z-20")}
+				// Hover lives on the WRAPPER, not the card: the preview floats out of
+				// flow below the card, and a short close delay keeps it stable while
+				// the pointer crosses the gap (owner report 2026-11-28: an in-flow
+				// preview animated `height: 0 -> auto`, which grew the card and
+				// pushed every sibling card in the row).
+				onMouseEnter={() => {
+					cancelHoverClose();
+					setHoveredId(item.id);
+				}}
+				onMouseLeave={() => scheduleHoverClose(item.id)}
+			>
 				<div
 					data-testid={`organize-card-${item.kind}`}
 					data-selected={isSelected ? "true" : "false"}
 					data-focused={isFocused ? "true" : "false"}
-					onMouseEnter={() => setHoveredId(item.id)}
-					onMouseLeave={() => setHoveredId((cur) => (cur === item.id ? null : cur))}
 					onClick={() => onToggleSelect(item.id)}
 					role="button"
 					tabIndex={0}
@@ -461,7 +491,9 @@ export function MaterialStage({
 						}
 					}}
 					className={cn(
-						"group relative flex cursor-pointer flex-col gap-1.5 rounded-sm border p-3 text-left transition-colors",
+						"group relative flex cursor-pointer flex-col gap-1.5 rounded-sm border p-3 text-left",
+						"transition-[background-color,border-color,box-shadow] duration-200 ease-out",
+						isHovered && !isFocused && "shadow-sm",
 						isFocused
 							? "border-primary bg-card ring-1 ring-primary/30"
 							: isSelected
@@ -523,21 +555,32 @@ export function MaterialStage({
 						</div>
 					)}
 
-					{/* Hover summary preview — compact inline expansion, never overflows viewport */}
-					<AnimatePresence initial={false}>
-						{(isHovered || isFocused) && (
-							<motion.p
-								initial={reducedMotion ? false : { opacity: 0, height: 0 }}
-								animate={{ opacity: 1, height: "auto" }}
-								exit={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-								transition={MICRO_TRANSITION}
-								className="overflow-hidden border-t border-border/50 pt-1.5 font-ui text-[11px] leading-relaxed text-muted-foreground"
+					{/* Hover summary preview: IN FLOW below the card, so the cards beneath
+					    (same column) slide down — but the negative bottom margin makes the
+					    shift smaller than the panel itself, i.e. the panel overlaps the
+					    next card a little instead of fully displacing it. Height animates
+					    from 0, so the push is a transition, never a jump (owner report
+					    2026-11-28: it used to appear as one instant block). */}
+				</div>
+
+				<AnimatePresence initial={false}>
+					{isHovered && !isFocused && item.summary ? (
+						<motion.div
+							initial={reducedMotion ? false : { height: 0, opacity: 0, marginBottom: 0 }}
+							animate={{ height: "auto", opacity: 1, marginBottom: -26 }}
+							exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0, marginBottom: 0 }}
+							transition={reducedMotion ? { duration: 0 } : { duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+							className="relative z-10 overflow-hidden"
+						>
+							<div
+								data-testid={`organize-card-preview-${item.kind}`}
+								className="mt-1.5 max-h-28 overflow-hidden rounded-sm border border-border/70 bg-popover px-2.5 py-2 font-ui text-[11px] leading-relaxed text-muted-foreground shadow-sm"
 							>
 								{item.summary}
-							</motion.p>
-						)}
-					</AnimatePresence>
-				</div>
+							</div>
+						</motion.div>
+					) : null}
+				</AnimatePresence>
 
 				{/* Morphing Side Dialog — springs directly from the master bottom dock */}
 				{isFocused && (
@@ -734,7 +777,7 @@ export function MaterialStage({
 						</div>
 
 						{buckets.lectures.length > 0 ? (
-							<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+							<div className="columns-1 gap-x-2.5 sm:columns-2 lg:columns-3">
 								{buckets.lectures.map(renderMaterialCard)}
 							</div>
 						) : (
@@ -759,7 +802,7 @@ export function MaterialStage({
 						</div>
 
 						{buckets.visuals.length > 0 ? (
-							<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+							<div className="columns-1 gap-x-2.5 sm:columns-2 lg:columns-3">
 								{buckets.visuals.map(renderMaterialCard)}
 							</div>
 						) : (
@@ -785,7 +828,7 @@ export function MaterialStage({
 									</span>
 								</div>
 							</div>
-							<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+							<div className="columns-1 gap-x-2.5 sm:columns-2 lg:columns-3">
 								{buckets.notes.map(renderMaterialCard)}
 								{buckets.external.map(renderMaterialCard)}
 							</div>
