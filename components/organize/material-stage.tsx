@@ -556,6 +556,7 @@ export function MaterialStage({
 							refId: item.refId,
 							content: item.inlineContent,
 							imageDataUrl: item.imageDataUrl,
+							format: item.assetFormat,
 						});
 					}}
 					onClick={() => onToggleSelect(item.id)}

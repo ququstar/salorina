@@ -16,6 +16,8 @@ export interface MaterialViewTarget {
 	/** Inline text already in hand (dropped files, pasted notes). */
 	content?: string;
 	imageDataUrl?: string;
+	/** Asset format ("html", "svg", "md", ...). HTML/SVG render, everything else is text. */
+	format?: string;
 }
 
 /**
@@ -100,6 +102,11 @@ export function MaterialViewer({
 		};
 	}, [target]);
 
+	/** HTML / SVG / IMAGE assets are meant to be looked AT, not read as source. */
+	const format = (target?.format ?? "").toLowerCase();
+	const looksLikeMarkup = /^\s*<(!doctype|html|svg|div|script|style)/i.test((body ?? "").trim());
+	const isRenderable = format === "html" || format === "htm" || format === "svg" || looksLikeMarkup;
+
 	const close = useCallback(() => onClose(), [onClose]);
 
 	useEffect(() => {
@@ -168,9 +175,21 @@ export function MaterialViewer({
 						<p className="font-ui text-xs text-muted-foreground">{zh ? "正在打开原件…" : "Opening the original…"}</p>
 					) : null}
 					{state === "ready" && body ? (
-						<pre className="whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-foreground">
-							{body}
-						</pre>
+						/* Owner report 2026-11-28: an HTML demo showed up as raw source. Demos and
+						   figures are meant to RUN, so they render in a sandboxed frame instead of a
+						   <pre>. allow-scripts keeps interactive demos alive; no same-origin access. */
+						isRenderable ? (
+							<iframe
+								title={target.title}
+								sandbox="allow-scripts"
+								srcDoc={body}
+								className="h-[62vh] w-full rounded-[3px] border border-border/60 bg-white"
+							/>
+						) : (
+							<pre className="whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-foreground">
+								{body}
+							</pre>
+						)
 					) : null}
 					{state === "unavailable" ? (
 						<div className="flex flex-col gap-2">
