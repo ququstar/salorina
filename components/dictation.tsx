@@ -391,6 +391,10 @@ export function useDictation({ append, destination = "primary", disabled = false
 	 *  order on open; capped at 256 frames (≈32s) with the oldest dropped;
 	 *  cleared at teardown so a dead run's audio can't leak into the next. */
 	const pendingRef = useRef<ArrayBuffer[]>([]);
+	/** REV-8 (2026-11-28): pressing the shortcut while a run is winding down used to
+	 *  be a silent dead key (`stopping` has no toggle branch). The intent is remembered
+	 *  here and honoured the moment cleanup returns to idle. */
+	const pendingRestartRef = useRef<{ destination?: DictationDestination } | null>(null);
 	const genRef = useRef(0); // stale-handler guard (dictate pattern)
 	const safetyRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const reconnectsRef = useRef(0);
