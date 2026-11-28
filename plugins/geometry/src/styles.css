@@ -1,0 +1,41 @@
+/* Geometry boards: the stage owns the aspect and the theme, JSXGraph paints. */
+
+.lh-geometry {
+	display: block;
+	margin: 0.75rem 0;
+}
+
+.lh-geometry__title {
+	margin-bottom: 0.35rem;
+	font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--foreground);
+}
+
+.lh-geometry__stage {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 4 / 3;
+	min-height: 260px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--background);
+	overflow: hidden;
+}
+
+/* JSXGraph writes inline SVG; these keep its text from inheriting prose styles. */
+.lh-geometry__stage text {
+	font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+}
+
+.lh-geometry-error {
+	margin: 0.5rem 0;
+	padding: 0.6rem 0.75rem;
+	border-left: 3px solid var(--chart-warm, #c2410c);
+	background: color-mix(in srgb, var(--chart-warm, #c2410c) 8%, transparent);
+	font-size: 12.5px;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
