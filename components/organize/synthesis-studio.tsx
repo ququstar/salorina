@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	CheckIcon,
 	CopyIcon,
@@ -109,6 +109,29 @@ export function SynthesisStudio({
 	const [localFollowUpInput, setLocalFollowUpInput] = useState(followUpValue ?? "");
 	const draftInput = draftValue !== undefined ? draftValue : localDraftInput;
 	const followUpInput = followUpValue !== undefined ? followUpValue : localFollowUpInput;
+	/** The reference rail can open each material's ORIGINAL in a joined window. */
+	const [viewTarget, setViewTarget] = useState<MaterialViewTarget | null>(null);
+	/** Owner ask 2026-11-28: the rail needs searching and grouping once a session has a
+	 *  dozen staged materials. Rows carry their own group caption so the list stays one
+	 *  flat render (no nested lists to keep in sync). */
+	const [railQuery, setRailQuery] = useState("");
+	const railRows = useMemo(() => {
+		const q = railQuery.trim().toLowerCase();
+		const filtered = selectedMaterials.filter(
+			(m) => !q || m.title.toLowerCase().includes(q) || (m.subtitle ?? "").toLowerCase().includes(q),
+		);
+		const rows: Array<{ caption: string; key: string } | { material: (typeof filtered)[number] }> = [];
+		let lastKind = "";
+		for (const m of filtered) {
+			if (m.kind !== lastKind) {
+				rows.push({ caption: m.kind, key: `cap-${m.kind}` });
+				lastKind = m.kind;
+			}
+			rows.push({ material: m });
+		}
+		return rows;
+	}, [selectedMaterials, railQuery]);
+	const railEmpty = railRows.length === 0;
 	const [editorMode, setEditorMode] = useState<"edit" | "preview">("edit");
 	const [refCollapsed, setRefCollapsed] = useState(false);
 	const [copied, setCopied] = useState(false);
@@ -498,15 +521,36 @@ const followUpInputRef = useRef(followUpInput);
 						data-testid="organize-reference-rail"
 						className="hidden w-52 shrink-0 flex-col gap-1 overflow-y-auto rounded-lg border border-border/70 bg-background p-2 lg:flex"
 					>
-						<span className="px-1 pb-1 font-ui text-[10px] uppercase tracking-wider text-muted-foreground/70">
+						<span className="px-1 font-ui text-[10px] uppercase tracking-wider text-muted-foreground/70">
 							{zh ? "材料指针（点或拖进正文）" : "Materials (click or drag in)"}
 						</span>
-						{selectedMaterials.length === 0 ? (
+						{selectedMaterials.length > 3 ? (
+							<input
+								type="text"
+								data-testid="organize-reference-search"
+								value={railQuery}
+								onChange={(e) => setRailQuery(e.target.value)}
+								placeholder={zh ? "搜材料…" : "Search materials…"}
+								className="mx-0.5 rounded-[3px] border border-border/60 bg-card px-1.5 py-1 font-ui text-[11px] text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-foreground/40"
+							/>
+						) : null}
+						{railEmpty ? (
 							<span className="px-1 font-ui text-[10px] text-muted-foreground/60">
 								{zh ? "回「选材」挑几张" : "Stage some materials first"}
 							</span>
 						) : (
-							selectedMaterials.map((material) => {
+							railRows.map((row) => {
+								if ("caption" in row) {
+									return (
+										<span
+											key={row.key}
+											className="px-1 pt-1 font-ui text-[10px] uppercase tracking-wider text-muted-foreground/50"
+										>
+											{row.caption}
+										</span>
+									);
+								}
+								const material = row.material;
 								const token = `〔材料：${material.title}｜${material.refId}〕`;
 								return (
 									<button
@@ -518,6 +562,19 @@ const followUpInputRef = useRef(followUpInput);
 											e.dataTransfer.setData("text/plain", token);
 											e.dataTransfer.effectAllowed = "copy";
 										}}
+										onContextMenu={(e) => {
+											e.preventDefault();
+											setViewTarget({
+												title: material.title,
+												subtitle: material.subtitle,
+												summary: material.summary,
+												sourceKind: material.sourceKind,
+												refId: material.refId,
+												content: material.inlineContent,
+												imageDataUrl: material.imageDataUrl,
+												format: material.assetFormat,
+											});
+										}}
 										onClick={() => insertReference(token)}
 										className="cursor-grab truncate rounded-[3px] border border-border/60 bg-card px-1.5 py-1 text-left font-ui text-[11px] text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
 									>
@@ -527,6 +584,7 @@ const followUpInputRef = useRef(followUpInput);
 							})
 						)}
 					</aside>
+					<MaterialViewer target={viewTarget} onClose={() => setViewTarget(null)} />
 			</motion.div>
 		);
 	}
