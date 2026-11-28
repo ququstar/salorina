@@ -238,9 +238,9 @@ export function SynthesisStudio({
 				initial={reducedMotion ? false : { opacity: 0, y: 6 }}
 				animate={{ opacity: 1, y: 0 }}
 				transition={MICRO_TRANSITION}
-				className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8"
+				className="flex min-h-0 flex-1 flex-col px-5 py-5"
 			>
-				<div className="flex w-full max-w-2xl flex-col gap-4 rounded-sm border border-border bg-card p-6 shadow-sm">
+				<div className="flex min-h-0 w-full flex-1 flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-sm">
 					<div className="flex items-start gap-2.5">
 						<span className="flex size-7 shrink-0 items-center justify-center rounded-sm border border-primary/40 bg-primary/10 text-primary">
 							<LockIcon className="size-3.5" />
@@ -316,7 +316,7 @@ export function SynthesisStudio({
 								? "例如：\n1. 这几讲的核心主线是……\n2. 最容易混的两个概念分界在于……\n3. 那个交互演示帮我记住的关键直觉是……"
 								: "e.g.\n1. Main thread across these lessons…\n2. Key boundary between the two concepts…\n3. Core intuition from the saved demo…"
 						}
-						className="field-sizing-content lh-input max-h-72 min-h-[120px] w-full resize-y rounded-sm border border-border bg-background p-3 text-foreground outline-none focus:border-primary/70"
+						className="lh-input min-h-[38vh] w-full flex-1 resize-none rounded-lg border border-border bg-background p-4 text-foreground outline-none focus:border-primary/70"
 					/>
 
 					{/* Strictly <= 3 visible <button> elements across entire spoiler gate */}
