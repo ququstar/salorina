@@ -583,23 +583,29 @@ export function OrganizeWorkbench({
 					)}
 				</div>
 
-				{/* Compact editorial StatsBar & ModelControl footer (2–4px radius, matte shadow-sm) */}
+				{/* Stats & model control. Owner report 2026-11-28: as a full-bleed
+				    `border-t` strip pinned to the window edge it read as a separate
+				    object from the centred compose card above it ("很割裂"). It now
+				    uses the same card language and the same centred measure, so the
+				    model choice belongs to the same surface as the writing box. */}
 				{stats && (
-					<div
-						data-testid="organize-stats-wrap"
-						className="shrink-0 border-t border-border/70 bg-card/30 px-4 py-1.5"
-					>
-						<StatsBar
-							turns={stats.turns}
-							contextTokens={stats.contextTokens}
-							cliContextWindow={stats.cliContextWindow}
-							pricing={stats.pricing}
-							chatId={chatId}
-							onModelChange={stats.onModelChange}
-							editorial
-							portalRef={statsPortalRef}
-						/>
-						<div ref={statsPortalRef} />
+					<div className="shrink-0 px-4 pb-2">
+						<div
+							data-testid="organize-stats-wrap"
+							className="mx-auto w-full max-w-3xl rounded-lg border border-border/70 bg-card px-3 py-1.5"
+						>
+							<StatsBar
+								turns={stats.turns}
+								contextTokens={stats.contextTokens}
+								cliContextWindow={stats.cliContextWindow}
+								pricing={stats.pricing}
+								chatId={chatId}
+								onModelChange={stats.onModelChange}
+								editorial
+								portalRef={statsPortalRef}
+							/>
+							<div ref={statsPortalRef} />
+						</div>
 					</div>
 				)}
 			</div>
