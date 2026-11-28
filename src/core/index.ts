@@ -113,3 +113,4 @@ export * from "./plugin-agents.ts";
 export * from "./courses.ts";
 export * from "./assets.ts";
 export * from "./fence-usage.ts";
+export * from "./palette-model.ts";

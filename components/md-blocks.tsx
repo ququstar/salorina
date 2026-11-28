@@ -28,6 +28,8 @@
  */
 
 import { cloneElement, createContext, isValidElement, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { SourceIndex, SourceLabel, useResearchSource } from "@/components/source-ref";
+import { isSourceLikeLink, sourceDomain } from "@/lib/source-label";
 import { CheckIcon, CopyIcon, MaximizeIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -480,23 +482,55 @@ export function MarkdownStrong(props: ComponentProps<"strong"> & ExtraProps) {
 	);
 }
 
+function plainTextOf(node: ReactNode): string {
+	if (typeof node === "string" || typeof node === "number") return String(node);
+	if (Array.isArray(node)) return node.map(plainTextOf).join("");
+	if (isValidElement<{ children?: ReactNode }>(node)) return plainTextOf(node.props.children);
+	return "";
+}
+
 export function MarkdownLink(props: ComponentProps<"a"> & ExtraProps) {
 	const { href, onClick, children, node, ...rest } = props;
 	const displayOnly = useContext(MarkdownDisplayOnlyContext);
 	const { features } = useFeatures();
 	const { enabled, openCitation } = useRightShelf();
-	const intercept = !displayOnly && enabled && features.citationSidebar && typeof href === "string" && isHttpExternalUrl(href);
+	const researchSource = useResearchSource(href);
+	const external = typeof href === "string" && isHttpExternalUrl(href);
+	const intercept = !displayOnly && enabled && features.citationSidebar && external;
+	const handleClick: React.MouseEventHandler<HTMLAnchorElement> = (e) => {
+		onClick?.(e);
+		if (e.defaultPrevented || !intercept || !href) return;
+		e.preventDefault();
+		openCitation(href);
+	};
+
+	if (researchSource && href) {
+		return (
+			<SourceIndex
+				index={researchSource.index}
+				href={href}
+				title={researchSource.title}
+				onClick={handleClick}
+			/>
+		);
+	}
+
+	if (external && href && isSourceLikeLink(plainTextOf(children), href)) {
+		return (
+			<SourceLabel
+				href={href}
+				domain={sourceDomain(href)}
+				onClick={handleClick}
+			/>
+		);
+	}
+
 	return (
 		<a
 			href={href}
 			target="_blank"
 			rel="noopener noreferrer"
-			onClick={(e) => {
-				onClick?.(e);
-				if (e.defaultPrevented || !intercept || !href) return;
-				e.preventDefault();
-				openCitation(href);
-			}}
+			onClick={handleClick}
 			{...rest}
 		>
 			{children}

@@ -20,6 +20,7 @@
  */
 
 export type KeyAction =
+	| "command-palette"
 	| "toggle-dictation"
 	| "open-model-picker"
 	| "cycle-thinking"
@@ -57,9 +58,10 @@ export interface KeyActionDef {
 }
 
 export const KEYBOARD_ACTIONS: readonly KeyActionDef[] = [
+	{ id: "command-palette", label: "Command palette", scope: "global", binding: "mod+k" },
 	{ id: "toggle-dictation", label: "Toggle dictation", scope: "global", binding: "mod+d" },
 	{ id: "open-settings", label: "Open settings", scope: "global", binding: "mod+," },
-	{ id: "open-model-picker", label: "Model selector", scope: "global", binding: "mod+k" },
+	{ id: "open-model-picker", label: "Model selector", scope: "global", binding: "mod+shift+k" },
 	{ id: "cycle-thinking", label: "Cycle thinking level", scope: "global", binding: "shift+tab" },
 	{ id: "toggle-sidebar", label: "Toggle sessions sidebar", scope: "global", binding: "mod+b" },
 	{ id: "toggle-right-shelf", label: "Toggle right shelf", scope: "global", binding: "mod+shift+b" },

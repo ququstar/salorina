@@ -122,6 +122,10 @@ export function KeyboardShortcuts() {
 			// Dispatch: global commands we own run here; surface commands
 			// ride the window event for the mounted surface to catch.
 			switch (action) {
+				case "command-palette":
+					e.preventDefault();
+					window.dispatchEvent(new CustomEvent(kbdEventForAction(action)));
+					break;
 				case "new-session":
 					handlersRef.current.router.push("/chat/new");
 					break;

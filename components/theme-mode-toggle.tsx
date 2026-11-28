@@ -81,6 +81,12 @@ export function ThemeModeToggle() {
 
 	const label = resolvedMode === "dark" ? t("theme.switchToLight") : t("theme.switchToDark");
 
+	useEffect(() => {
+		const onToggle = () => void toggleMode();
+		window.addEventListener("lh:toggle-theme-mode", onToggle);
+		return () => window.removeEventListener("lh:toggle-theme-mode", onToggle);
+	});
+
 	return (
 		<Hint label={label} side="top">
 			<button

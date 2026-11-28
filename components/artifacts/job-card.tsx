@@ -1,10 +1,13 @@
 "use client";
 
+import { useMemo } from "react";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { AssetSaveButton, useAssetDragProps } from "@/components/right-shelf/asset-save-button";
 import { useRightShelf } from "@/components/right-shelf/right-shelf-context";
 import { useFeatures } from "@/components/features-provider";
+import { ResearchSourcesContext, type ResearchSourceEntry } from "@/components/source-ref";
+import { sourceDomain } from "@/lib/source-label";
 import { isWebSourceUrl, type ArtifactPartProps, type PdfResult, type ResearchResult } from "@/src/core";
 
 /**
@@ -90,6 +93,15 @@ export function ResearchBriefCard({ output }: { output: unknown }) {
 		content: result?.brief ?? "",
 	};
 	const dragProps = useAssetDragProps(briefPayload);
+	const sourceMap = useMemo(() => {
+		const map = new Map<string, ResearchSourceEntry>();
+		(result?.sources ?? []).forEach((s, idx) => {
+			if (isWebSourceUrl(s.url) && !map.has(s.url)) {
+				map.set(s.url, { index: idx + 1, title: s.title, url: s.url });
+			}
+		});
+		return map;
+	}, [result?.sources]);
 	if (!result || typeof result.brief !== "string") {
 		return (
 			<div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
@@ -108,14 +120,19 @@ export function ResearchBriefCard({ output }: { output: unknown }) {
 				{!failed && <AssetSaveButton payload={briefPayload} />}
 			</div>
 			<div className="text-sm [&_p:first-child]:mt-0 [&_p:last-child]:mb-0">
-				<MessageResponse>{result.brief}</MessageResponse>
+				<ResearchSourcesContext.Provider value={sourceMap}>
+					<MessageResponse>{result.brief}</MessageResponse>
+				</ResearchSourcesContext.Provider>
 			</div>
 			{result.sources.length > 0 && (
-				<div className="mt-3 border-t pt-2">
-					<div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Sources</div>
-					<ul className="flex flex-col gap-0.5 text-xs">
-						{result.sources.map((s) => (
-							<li key={s.url} className="truncate">
+				<div className="mt-3 border-t border-border/70 pt-2">
+					<div className="mb-1.5 text-[11px] font-medium uppercase tracking-widest text-muted-foreground/70">Sources</div>
+					<ol className="flex flex-col gap-1 text-xs">
+						{result.sources.map((s, idx) => (
+							<li key={`${s.url}-${idx}`} className="flex items-baseline gap-2 truncate">
+								<span className="w-4 shrink-0 text-right font-mono text-[11px] text-muted-foreground/70">
+									{idx + 1}
+								</span>
 								{isWebSourceUrl(s.url) ? (
 									<a
 										href={s.url}
@@ -127,17 +144,20 @@ export function ResearchBriefCard({ output }: { output: unknown }) {
 												openCitation(s.url);
 											}
 										}}
-										className="text-primary underline-offset-2 hover:underline"
+										className="min-w-0 truncate text-foreground/90 underline-offset-2 hover:text-foreground hover:underline"
 									>
-										{s.title}
+										<span>{s.title}</span>
+										<span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
+											— {sourceDomain(s.url)}
+										</span>
 									</a>
 								) : (
 									// Saved before sources were limited to http(s): never a link.
-									<span className="text-muted-foreground">{s.title}</span>
+									<span className="min-w-0 truncate text-muted-foreground">{s.title}</span>
 								)}
 							</li>
 						))}
-					</ul>
+					</ol>
 				</div>
 			)}
 		</div>

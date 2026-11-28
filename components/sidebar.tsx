@@ -25,7 +25,8 @@ import { SourceDragRow } from "@/components/source-folder-tree";
 import { OverlayScrollArea } from "@/components/overlay-scroll";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import type { ChatListItem } from "@/src/core";
-import { kbdEventForAction } from "@/src/core";
+import { bindingForAction, formatBinding, kbdEventForAction } from "@/src/core";
+import { CommandPalette } from "@/components/command-palette";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { PluginWidgets } from "@/components/plugins";
 import { PluginSidebarActions } from "@/components/plugin-chrome";
@@ -429,7 +430,11 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 export type SessionKindFilter = "teach" | "all" | "practice";
 const KIND_FILTER_KEY = "lh:session-kind-filter";
 
-function SessionsSidebar() {
+function SessionsSidebar({
+	onSnapshot,
+}: {
+	onSnapshot?: (snapshot: { chats: ChatListItem[] | null; courses: CourseListItem[] | null }) => void;
+}) {
 	const { t } = useLocale();
 	const { features, mounted: featuresMounted } = useFeatures();
 	const { appearance: { compactSessionList } } = useAppearance();
@@ -437,6 +442,9 @@ function SessionsSidebar() {
 	const { open, toggle } = useSidebar();
 	const [chats, setChats] = useState<ChatListItem[] | null>(null);
 	const [courses, setCourses] = useState<CourseListItem[] | null>(null);
+	useEffect(() => {
+		onSnapshot?.({ chats, courses });
+	}, [chats, courses, onSnapshot]);
 	const [creatingCourse, setCreatingCourse] = useState(false);
 	const [query, setQuery] = useState("");
 	const [kindFilter, setKindFilter] = useState<SessionKindFilter>("all");
@@ -966,6 +974,19 @@ function SessionsSidebar() {
 						<span className="min-w-0 truncate">{t("nav.newPractice")}</span>
 						<span className="sr-only">create a new practice session</span>
 					</button>
+					<button
+						type="button"
+						data-testid="command-palette-trigger"
+						title={t("nav.commandPalette")}
+						onClick={() => window.dispatchEvent(new CustomEvent(kbdEventForAction("command-palette")))}
+						className="lh-label-zh-auto flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+					>
+						<SearchIcon className="size-3 shrink-0" />
+						<span className="min-w-0 flex-1 truncate text-left">{t("nav.commandPalette")}</span>
+						<kbd className="shrink-0 font-mono text-[10px] tracking-normal text-muted-foreground/70">
+							{formatBinding(bindingForAction("command-palette"))}
+						</kbd>
+					</button>
 				</PluginSidebarActions>
 
 				<div className="mx-3 mb-2 flex items-center gap-2">
@@ -1363,14 +1384,19 @@ function SessionsSidebar() {
 /** The app frame: sidebar inline + content. Rendered once in the root layout. */
 export function AppShell({ children }: { children: React.ReactNode }) {
 	const [contentRoot, setContentRoot] = useState<HTMLElement | null>(null);
+	const [paletteSnapshot, setPaletteSnapshot] = useState<{
+		chats: ChatListItem[] | null;
+		courses: CourseListItem[] | null;
+	}>({ chats: null, courses: null });
 	const pathname = usePathname();
 	return (
 		<HostRouteLifetimeProvider pathname={pathname}>
 		<HostContentRootContext.Provider value={contentRoot}>
 			<InteractionLayersProvider><SettingsDialogProvider>
-				<SessionsSidebar />
+				<SessionsSidebar onSnapshot={setPaletteSnapshot} />
 				<FilePathDropZone className="relative isolate min-w-0 flex-1" onContentRoot={setContentRoot}>{children}</FilePathDropZone>
 				<RightShelf />
+				<CommandPalette chats={paletteSnapshot.chats} courses={paletteSnapshot.courses} />
 				{/* The single document-level keydown listener (keyboard wave A) —
 				    after the content in the tree, but it's window-level so order only
 				    matters for the events it dispatches, never for DOM priority. */}
