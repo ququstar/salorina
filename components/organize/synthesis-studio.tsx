@@ -111,7 +111,7 @@ export function SynthesisStudio({
 
 	const draftInputRef = useRef(draftInput);
 	draftInputRef.current = draftInput;
-	const followUpInputRef = useRef(followUpInput);
+const followUpInputRef = useRef(followUpInput);
 	followUpInputRef.current = followUpInput;
 	const mountedRef = useRef(true);
 	const submittingUnlockRef = useRef(false);
@@ -132,6 +132,36 @@ export function SynthesisStudio({
 		if (draftValue === undefined) setLocalDraftInput(next);
 		onDraftValueChange?.(next);
 	}, [draftValue, onDraftValueChange]);
+
+	const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+	/** Owner ask 2026-11-28: the draft can cite staged material inline. The token is
+	 *  plain text (〔材料：标题｜refId〕) so cutting, moving and reorganising it works
+	 *  exactly like any other文字; the strip above the box just mirrors what is cited. */
+	const insertReference = useCallback((token: string) => {
+		const el = textareaRef.current;
+		const current = draftInputRef.current;
+		const at = el && typeof el.selectionStart === "number" ? el.selectionStart : current.length;
+		const end = el && typeof el.selectionEnd === "number" ? el.selectionEnd : at;
+		const next = current.slice(0, at) + token + current.slice(end);
+		updateDraftInput(next);
+		requestAnimationFrame(() => {
+			const node = textareaRef.current;
+			if (!node) return;
+			const caret = at + token.length;
+			node.focus();
+			try {
+				node.setSelectionRange(caret, caret);
+			} catch {
+				// linkedom/no-selection environments: caret restore is cosmetic
+			}
+		});
+	}, [updateDraftInput]);
+	const citeChips = Array.from(draftInput.matchAll(/〔材料：([^｜〕]+)｜([^〕]+)〕/g)).map((m) => ({
+		title: m[1]!,
+		refId: m[2]!,
+		token: m[0]!,
+	}));
+
 
 	const updateFollowUpInput = useCallback((next: string) => {
 		followUpInputRef.current = next;
@@ -246,7 +276,7 @@ export function SynthesisStudio({
 				initial={reducedMotion ? false : { opacity: 0, y: 6 }}
 				animate={{ opacity: 1, y: 0 }}
 				transition={MICRO_TRANSITION}
-				className="flex min-h-0 flex-1 flex-col px-5 py-5"
+				className="flex min-h-0 flex-1 gap-3 px-5 py-5"
 			>
 				<div className="flex min-h-0 w-full flex-1 flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-sm">
 					<div className="flex items-start gap-2.5">
@@ -292,46 +322,80 @@ export function SynthesisStudio({
 						</div>
 					)}
 
-					<textarea
-						data-testid="organize-learner-draft-input"
-						value={draftInput}
-						onChange={(e) => updateDraftInput(e.target.value)}
-						onKeyDown={(e) => {
-							if (e.nativeEvent.isComposing) return;
-							if (
-								primaryDictation &&
-								actionForBinding(eventBinding(e.nativeEvent)) === "toggle-dictation"
-							) {
-								e.preventDefault();
-								e.stopPropagation();
-								if (primaryDictation.blocked || compacting) return;
-								primaryDictation.toggle();
-								return;
+					<div className="flex min-h-0 flex-1 gap-3">
+						<div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+							{citeChips.length > 0 && (
+								<div data-testid="organize-cite-strip" className="flex flex-wrap items-center gap-1">
+									<span className="font-ui text-[10px] uppercase tracking-wider text-muted-foreground/70">
+										{zh ? "本稿引用" : "Cited"}
+									</span>
+									{citeChips.map((cite, i) => (
+										<span
+											key={`${cite.refId}-${i}`}
+											className="inline-flex items-center gap-1 rounded-[3px] border border-border/70 bg-background px-1.5 py-0.5 font-ui text-[10px] text-muted-foreground"
+										>
+											{cite.title}
+											<button
+												type="button"
+												aria-label={zh ? "移除引用" : "Remove citation"}
+												onClick={() => updateDraftInput(draftInputRef.current.replace(cite.token, ""))}
+												className="cursor-pointer text-muted-foreground/60 hover:text-destructive"
+											>
+												×
+											</button>
+										</span>
+									))}
+								</div>
+							)}
+							<textarea
+							data-testid="organize-learner-draft-input"
+							value={draftInput}
+							onChange={(e) => updateDraftInput(e.target.value)}
+							onKeyDown={(e) => {
+								if (e.nativeEvent.isComposing) return;
+								if (
+									primaryDictation &&
+									actionForBinding(eventBinding(e.nativeEvent)) === "toggle-dictation"
+								) {
+									e.preventDefault();
+									e.stopPropagation();
+									if (primaryDictation.blocked || compacting) return;
+									primaryDictation.toggle();
+									return;
+								}
+								if (
+									e.key === "Escape" &&
+									(primaryDictation?.active || isDictationActive())
+								) {
+									controller?.claimEscape(e);
+									e.preventDefault();
+									e.stopPropagation();
+									primaryDictation?.cancel();
+									return;
+								}
+								if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+									e.preventDefault();
+									void submitUnlock(!busy && !compacting);
+								}
+							}}
+								ref={textareaRef}
+							rows={5}
+							autoFocus
+							placeholder={
+								zh
+									? "例如：\n1. 这几讲的核心主线是……\n2. 最容易混的两个概念分界在于……\n3. 那个交互演示帮我记住的关键直觉是……"
+									: "e.g.\n1. Main thread across these lessons…\n2. Key boundary between the two concepts…\n3. Core intuition from the saved demo…"
 							}
-							if (
-								e.key === "Escape" &&
-								(primaryDictation?.active || isDictationActive())
-							) {
-								controller?.claimEscape(e);
+							onDrop={(e) => {
+								const token = e.dataTransfer.getData("text/plain");
+								if (!token.includes("〔材料：")) return;
 								e.preventDefault();
-								e.stopPropagation();
-								primaryDictation?.cancel();
-								return;
-							}
-							if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-								e.preventDefault();
-								void submitUnlock(!busy && !compacting);
-							}
-						}}
-						rows={5}
-						autoFocus
-						placeholder={
-							zh
-								? "例如：\n1. 这几讲的核心主线是……\n2. 最容易混的两个概念分界在于……\n3. 那个交互演示帮我记住的关键直觉是……"
-								: "e.g.\n1. Main thread across these lessons…\n2. Key boundary between the two concepts…\n3. Core intuition from the saved demo…"
-						}
-						className="lh-input min-h-[38vh] w-full flex-1 resize-none rounded-lg border border-border bg-background p-4 text-foreground outline-none focus:border-primary/70"
+								insertReference(token);
+							}}
+							className="lh-input min-h-[38vh] w-full flex-1 resize-none rounded-lg border border-border bg-background p-4 text-foreground outline-none focus:border-primary/70"
 					/>
+						</div>
+					</div>
 
 					{/* Strictly <= 3 visible <button> elements across entire spoiler gate */}
 					<div className="flex flex-wrap items-center justify-between gap-2">
@@ -401,6 +465,40 @@ export function SynthesisStudio({
 						</div>
 					</div>
 				</div>
+
+					<aside
+						data-testid="organize-reference-rail"
+						className="hidden w-52 shrink-0 flex-col gap-1 overflow-y-auto rounded-lg border border-border/70 bg-background p-2 lg:flex"
+					>
+						<span className="px-1 pb-1 font-ui text-[10px] uppercase tracking-wider text-muted-foreground/70">
+							{zh ? "材料指针（点或拖进正文）" : "Materials (click or drag in)"}
+						</span>
+						{selectedMaterials.length === 0 ? (
+							<span className="px-1 font-ui text-[10px] text-muted-foreground/60">
+								{zh ? "回「选材」挑几张" : "Stage some materials first"}
+							</span>
+						) : (
+							selectedMaterials.map((material) => {
+								const token = `〔材料：${material.title}｜${material.refId}〕`;
+								return (
+									<button
+										key={material.id}
+										type="button"
+										data-testid={`organize-reference-${material.id}`}
+										draggable
+										onDragStart={(e) => {
+											e.dataTransfer.setData("text/plain", token);
+											e.dataTransfer.effectAllowed = "copy";
+										}}
+										onClick={() => insertReference(token)}
+										className="cursor-grab truncate rounded-[3px] border border-border/60 bg-card px-1.5 py-1 text-left font-ui text-[11px] text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+									>
+										{material.title}
+									</button>
+								);
+							})
+						)}
+					</aside>
 			</motion.div>
 		);
 	}

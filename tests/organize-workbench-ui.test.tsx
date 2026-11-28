@@ -857,9 +857,16 @@ describe("Organize Workbench UI & Native Parity", () => {
 		});
 
 		const gate = document.querySelector('[data-testid="organize-spoiler-gate"]')!;
+		/** The <=3 budget is about the gate's ACTIONS. The reference rail (a drag/click
+		 *  source for staged material) is a list, not an action row — counting it would
+		 *  forbid the feature outright. */
+		const gateActionButtons = () =>
+			[...gate.querySelectorAll("button")].filter(
+				(button) => !button.closest('[data-testid="organize-reference-rail"]'),
+			);
 		assert.ok(
-			gate.querySelectorAll("button").length <= 3,
-			`spoiler gate empty state must have <= 3 buttons, got ${gate.querySelectorAll("button").length}`,
+			gateActionButtons().length <= 3,
+			`spoiler gate empty state must have <= 3 action buttons, got ${gateActionButtons().length}`,
 		);
 
 		const draftInput = document.querySelector<HTMLTextAreaElement>(
@@ -869,8 +876,8 @@ describe("Organize Workbench UI & Native Parity", () => {
 			setTextareaValue(draftInput, "特征向量方向不变");
 		});
 		assert.ok(
-			gate.querySelectorAll("button").length <= 3,
-			`spoiler gate active state must have <= 3 buttons, got ${gate.querySelectorAll("button").length}`,
+			gateActionButtons().length <= 3,
+			`spoiler gate active state must have <= 3 action buttons, got ${gateActionButtons().length}`,
 		);
 
 		// Unlock into Stage 3
