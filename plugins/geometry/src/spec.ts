@@ -12,6 +12,7 @@ export type Palette = "accent" | "muted" | "warm" | "cool" | "ink";
 
 export type GeometryElement =
 	| { type: "point"; name: string; at: [number, number]; fixed?: boolean; color?: Palette }
+	| { type: "glider"; name: string; on: string; at: [number, number] }
 	| { type: "segment"; from: string; to: string; name?: string; color?: Palette; dashed?: boolean }
 	| { type: "line"; from: string; to: string; name?: string; color?: Palette; dashed?: boolean }
 	| { type: "circle"; center: string; through?: string; radius?: number; name?: string; color?: Palette; dashed?: boolean }
@@ -37,9 +38,10 @@ const MAX_TITLE = 120;
 const MAX_VALUE = 1e4;
 const NAME = /^[A-Za-z][A-Za-z0-9_]{0,11}$/;
 /** Every element must be one of these; the field list is part of the contract. */
-const KINDS = ["point", "segment", "line", "circle", "polygon", "midpoint", "intersection", "perpendicular", "parallel", "angle", "text"] as const;
+const KINDS = ["point", "glider", "segment", "line", "circle", "polygon", "midpoint", "intersection", "perpendicular", "parallel", "angle", "text"] as const;
 const FIELDS: Record<string, readonly string[]> = {
 	point: ["type", "name", "at", "fixed", "color"],
+	glider: ["type", "name", "on", "at"],
 	segment: ["type", "from", "to", "name", "color", "dashed"],
 	line: ["type", "from", "to", "name", "color", "dashed"],
 	circle: ["type", "center", "through", "radius", "name", "color", "dashed"],
@@ -153,6 +155,17 @@ export function parseGeometrySpec(source: string): ParseResult {
 				if (!at) return { ok: false, error: `${where}.at must be [x, y] numbers.` };
 				if (entry.fixed !== undefined && typeof entry.fixed !== "boolean") return { ok: false, error: `${where}.fixed must be true or false.` };
 				spec.elements.push({ type: "point", name: entry.name as string, at, ...(entry.fixed !== undefined ? { fixed: entry.fixed as boolean } : {}), ...(entry.color ? { color: entry.color as Palette } : {}) });
+				defined.add(entry.name as string);
+				break;
+			}
+			case "glider": {
+				const problem = needName(entry.name, "name");
+				if (problem) return { ok: false, error: problem };
+				const on = needRef(entry.on, "on");
+				if (on) return { ok: false, error: on };
+				const at = pair(entry.at);
+				if (!at) return { ok: false, error: `${where}.at must be [x, y] — where the point starts before it is snapped onto the curve.` };
+				spec.elements.push({ type: "glider", name: entry.name as string, on: entry.on as string, at });
 				defined.add(entry.name as string);
 				break;
 			}

@@ -39,6 +39,30 @@ describe("a valid construction parses", () => {
 		);
 		assert.ok(result.ok);
 	});
+
+	it("binds a point to a curve with glider, and refuses a glider on nothing", () => {
+		const inscribed = {
+			elements: [
+				{ type: "point", name: "O", at: [0, 0] },
+				{ type: "circle", center: "O", radius: 1.5, name: "k" },
+				{ type: "glider", name: "A", on: "k", at: [1.5, 0] },
+				{ type: "glider", name: "B", on: "k", at: [-1.5, 0] },
+				{ type: "glider", name: "C", on: "k", at: [0, 1.5] },
+				{ type: "polygon", points: ["A", "B", "C"] },
+			],
+		};
+		const ok = parseGeometrySpec(JSON.stringify(inscribed));
+		assert.ok(ok.ok, ok.ok ? "" : ok.error);
+		if (ok.ok) {
+			assert.deepEqual(ok.spec.elements[2], { type: "glider", name: "A", on: "k", at: [1.5, 0] });
+			assert.equal(ok.spec.elements.length, 6);
+		}
+		const orphan = parseGeometrySpec(
+			JSON.stringify({ elements: [{ type: "glider", name: "A", on: "k", at: [0, 0] }] }),
+		);
+		assert.equal(orphan.ok, false);
+		assert.match(orphan.ok ? "" : orphan.error, /must name something defined above it/);
+	});
 });
 
 describe("what it refuses", () => {

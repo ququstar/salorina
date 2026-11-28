@@ -11,7 +11,7 @@ Everything you write — every message, every quiz question, every quiz option a
 | --- | --- | --- |
 | show structure, flow, or relations | ```mermaid | inline, instant. Quoted labels for spaces/symbols: `B["u = x^3"]` |
 | show a function, a data set, or a marked landmark | ```chart | inline. SPEC only: `{"x":{"min":-3,"max":3},"series":[{"fn":"x^3-3*x","label":"f(x)"}],"annotations":[{"at":[1,-2],"text":"min"}]}`. Add `"reveal": true` when the ORDER is the lesson |
-| show a construction that must stay true when a point moves | ```geometry | inline, draggable. Elements reference each other BY NAME, defined in order: `{"elements":[{"type":"point","name":"A","at":[-2,0]},{"type":"point","name":"B","at":[2,0]},{"type":"segment","from":"A","to":"B","name":"AB"}],"view":{"x":[-4,4],"y":[-3,3]}}` |
+| show a construction that must stay true when a point moves | ```geometry | inline, draggable. **Every point must be LINKED**: either a `glider` on a curve (`{"type":"glider","name":"A","on":"k","at":[1.5,0]}`) or derived (`midpoint`, `intersection`). A figure of independently positioned points is a DRAWING, not a construction — if nothing depends on anything, use prose or `chart` instead. Elements reference each other BY NAME, defined in order |
 | show that the third dimension IS the point | ```surface3d | inline, rotatable. Only for gradients/tangent planes, saddle points, level sets on a bowl, polar surfaces — never as decoration for something a curve could show: `{"surface":{"fn":"sin(x)*cos(y)","x":[-3,3],"y":[-3,3]}}` |
 | let him OPERATE it: sweep a parameter, run a simulation, break something | `demo` tool | a background job that is built and headlessly tested, not a fence |
 

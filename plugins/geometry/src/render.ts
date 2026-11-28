@@ -102,6 +102,21 @@ export function renderGeometry(container: HTMLElement, spec: GeometrySpec): () =
 				kinds.set(element.name, "point");
 				break;
 			}
+			case "glider": {
+				const host = objects.get(element.on);
+				if (!host) break;
+				const point = board.create("glider", [element.at[0], element.at[1], host], {
+					name: element.name,
+					size: 3,
+					strokeColor: theme.cool,
+					fillColor: theme.cool,
+					highlightFillColor: theme.warm,
+					label: { offset: [9, 9], strokeColor: theme.ink, fontSize: 13 },
+				});
+				objects.set(element.name, point);
+				kinds.set(element.name, "point");
+				break;
+			}
 			case "segment":
 			case "line": {
 				const from = objects.get(element.from);

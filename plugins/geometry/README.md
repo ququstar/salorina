@@ -33,7 +33,8 @@ or markup is refused with a sentence the model can act on.
 
 | Kind | Fields | Notes |
 | --- | --- | --- |
-| `point` | `name`, `at: [x,y]`, `fixed?`, `color?` | draggable unless `fixed` |
+| `point` | `name`, `at: [x,y]`, `fixed?`, `color?` | free and draggable — use it only for what nothing depends on |
+| `glider` | `name`, `on` (line/segment/circle), `at: [x,y]` | a point BOUND to the curve: drag it and it stays on it. This is how almost every construction starts |
 | `segment` | `from`, `to`, `color?`, `dashed?` | between two points |
 | `line` | `from`, `to` | the infinite line through them |
 | `circle` | `center`, `through` *or* `radius`, `color?`, `dashed?` | |
