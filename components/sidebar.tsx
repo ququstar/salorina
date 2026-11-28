@@ -485,10 +485,10 @@ function SessionsSidebar({
 			const params = new URLSearchParams({ courseType: type });
 			// Remembered target wins; otherwise the session starts in 未归类 and can be
 			// retargeted in place (right-click → Move to course / create a folder).
-			if (lastCourseId) params.set("courseId", lastCourseId);
+			// Only carry the memory when the course still EXISTS: a deleted course would\n			// otherwise send the new session to a dead id and land it nowhere.\n			if (lastCourse) params.set("courseId", lastCourse.id);
 			router.push(`/chat/new?${params.toString()}`);
 		},
-		[lastCourseId, router],
+		[lastCourse, router],
 	);
 
 	/* New session (owner, 2026-09-13): NO POST — the button opens the
