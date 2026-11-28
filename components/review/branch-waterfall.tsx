@@ -13,6 +13,7 @@ import {
 } from "@/lib/review-workbench";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { MICRO_TRANSITION } from "@/lib/motion-tokens";
+import { MaterialViewer, type MaterialViewTarget } from "@/components/material-viewer";
 import { cn } from "@/lib/utils";
 
 export const REVIEW_DRAG_MIME = "application/x-lh-review-leaf";
@@ -54,6 +55,10 @@ export function BranchWaterfallRail({
 	const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
 	const [hoveredLeaf, setHoveredLeaf] = useState<ReviewMaterialLeaf | null>(null);
 	const [lockedPreviewLeaf, setLockedPreviewLeaf] = useState<ReviewMaterialLeaf | null>(null);
+	/** Owner rule 2026-11-28: every material surface can open the ORIGINAL in its own
+	 *  closable window — the waterfall's leaves included (double-click stages it on the
+	 *  desk, which is a different verb). */
+	const [viewTarget, setViewTarget] = useState<MaterialViewTarget | null>(null);
 	const [previewTop, setPreviewTop] = useState(0);
 	const [placement, setPlacement] = useState<{ top: number; left: number; previewSide: "right" | "left" } | null>(null);
 
@@ -520,6 +525,7 @@ export function BranchWaterfallRail({
 					</motion.div>
 				) : null}
 			</AnimatePresence>
+			<MaterialViewer target={viewTarget} onClose={() => setViewTarget(null)} />
 		</div>
 	);
 }
