@@ -808,8 +808,17 @@ export function MaterialStage({
 				dragOver && "bg-primary/5",
 			)}
 		>
-			<OverlayScrollArea scrollRef={stageScrollRef} thumbClassName="rounded-[2px]" className="min-h-0 flex-1">
-				<div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-5 pb-36">
+			<OverlayScrollArea
+				scrollRef={stageScrollRef}
+				thumbClassName="rounded-[2px]"
+				// Owner report 2026-11-28: hovering the LAST row pushed everything above
+				// up instead of growing downward — that is scroll anchoring reacting to
+				// content appearing below the viewport. The tail padding below absorbs
+				// the growth of the hover preview (max-h-28 + gap), so nothing needs to
+				// move; anchoring off keeps the viewport pinned either way.
+				className="min-h-0 flex-1 [overflow-anchor:none]"
+			>
+				<div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-5 pb-52 [overflow-anchor:none]">
 					{/* Grid density control: the learner picks how wide the cards are. */}
 					<div className="-mb-3 flex items-center justify-end gap-1 font-ui text-[10px] text-muted-foreground">
 						<span className="uppercase tracking-wider">{zh ? "栅格" : "Columns"}</span>
