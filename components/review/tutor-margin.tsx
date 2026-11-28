@@ -172,9 +172,14 @@ export function TutorMargin({
 		const claim = (event: KeyboardEvent) => {
 			if (event.defaultPrevented) return;
 			if (actionForBinding(eventBinding(event)) !== "toggle-dictation") return;
-			if (!isInteractionScopeEligible(asideRef.current, controller)) return;
+			// R2 invariant: while the review surface is mounted, ⌘D belongs to the
+			// margin and must NEVER fall through to the primary controller. So the
+			// key is swallowed FIRST, then we decide whether this scope may act: an
+			// open interaction layer (corner deck, modal) makes the margin
+			// ineligible, but it still swallows instead of toggling "main".
 			event.preventDefault();
 			event.stopPropagation();
+			if (!isInteractionScopeEligible(asideRef.current, controller)) return;
 			const current = dictationRef.current;
 			if (!current || current.blocked || (compactingRef.current && !current.active)) return; // never fall through to "main"
 			current.toggle();
