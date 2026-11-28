@@ -440,11 +440,11 @@ export function MaterialStage({
 	 * row-first (index % count) and a growing preview can only ever push its own
 	 * column down — which is also the original left-to-right reading order.
 	 */
-	const [columnCount, setColumnCount] = useState(1);
+	const [autoColumns, setAutoColumns] = useState(1);
 	useEffect(() => {
 		const two = window.matchMedia("(min-width: 640px)");
 		const three = window.matchMedia("(min-width: 1024px)");
-		const sync = () => setColumnCount(three.matches ? 3 : two.matches ? 2 : 1);
+		const sync = () => setAutoColumns(three.matches ? 3 : two.matches ? 2 : 1);
 		sync();
 		two.addEventListener?.("change", sync);
 		three.addEventListener?.("change", sync);
@@ -453,6 +453,29 @@ export function MaterialStage({
 			three.removeEventListener?.("change", sync);
 		};
 	}, []);
+
+	/** Owner request 2026-11-28: the grid density is the learner's call. `null`
+	 *  keeps the breakpoint default; an explicit 1–4 wins and is remembered. */
+	const COLUMNS_KEY = "lh.organize.materialColumns";
+	const [columnsPref, setColumnsPref] = useState<number | null>(null);
+	useEffect(() => {
+		try {
+			const stored = Number(window.localStorage.getItem(COLUMNS_KEY));
+			if (Number.isInteger(stored) && stored >= 1 && stored <= 4) setColumnsPref(stored);
+		} catch {
+			// private mode / no storage: keep the automatic default
+		}
+	}, []);
+	const chooseColumns = (next: number | null) => {
+		setColumnsPref(next);
+		try {
+			if (next) window.localStorage.setItem(COLUMNS_KEY, String(next));
+			else window.localStorage.removeItem(COLUMNS_KEY);
+		} catch {
+			// remember-for-next-time is a nicety, never a requirement
+		}
+	};
+	const columnCount = Math.max(1, Math.min(4, columnsPref ?? autoColumns));
 
 	function renderCardColumns(items: readonly OrganizeMaterialItem[]) {
 		return (
@@ -787,6 +810,40 @@ export function MaterialStage({
 		>
 			<OverlayScrollArea scrollRef={stageScrollRef} thumbClassName="rounded-[2px]" className="min-h-0 flex-1">
 				<div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-5 pb-36">
+					{/* Grid density control: the learner picks how wide the cards are. */}
+					<div className="-mb-3 flex items-center justify-end gap-1 font-ui text-[10px] text-muted-foreground">
+						<span className="uppercase tracking-wider">{zh ? "栅格" : "Columns"}</span>
+						{([null, 1, 2, 3, 4] as const).map((value) => {
+							const active = columnsPref === value;
+							return (
+								<button
+									key={String(value ?? "auto")}
+									type="button"
+									data-testid={`organize-columns-${value ?? "auto"}`}
+									aria-pressed={active}
+									title={
+										value === null
+											? zh
+												? "随窗口自动"
+												: "Follow the window"
+											: zh
+												? `${value} 列`
+												: `${value} columns`
+									}
+									onClick={() => chooseColumns(value)}
+									className={cn(
+										"cursor-pointer rounded-sm px-1.5 py-0.5 font-mono tabular-nums transition-colors",
+										active
+											? "bg-accent text-foreground"
+											: "text-muted-foreground/70 hover:bg-accent/60 hover:text-foreground",
+									)}
+								>
+									{value ?? (zh ? "自动" : "Auto")}
+								</button>
+							);
+						})}
+					</div>
+
 					{/* Section 1: Lecture Summaries */}
 					<section aria-label={zh ? "专讲课摘要" : "Lecture summaries"}>
 						<div className="mb-2.5 flex items-center justify-between">
