@@ -386,7 +386,13 @@ export function OrganizeWorkbench({
 			switchingStageRef.current = false;
 		}
 		if (mountedRef.current) {
-			setState((prev) => ({ ...prev, stage: "selecting" }));
+			setState((prev) => ({
+				...prev,
+				stage: "selecting",
+				// A version that already had a teacher draft (or a revealed comparison)
+				// becomes obsolete the moment the materials change.
+				voidedDraft: prev.voidedDraft || prev.teacherRevealed || prev.startedAtIndex > 0,
+			}));
 		}
 	}, [dictation, busy]);
 

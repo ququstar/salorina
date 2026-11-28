@@ -117,6 +117,10 @@ export interface OrganizeSynthesisState {
 	teacherRevealed: boolean;
 	/** Editable final synthesis document (Markdown). */
 	finalDoc: string;
+	/** Owner rule 2026-11-28: going back to re-stage voids the previous version.
+	 *  The flag drives a plain surface note; nothing is written into the transcript
+	 *  (that would cost an extra model turn). */
+	voidedDraft?: boolean;
 	/** User-facing title for saving/exporting the organized artifact. */
 	exportTitle: string;
 	/** Timestamp when organize synthesis was initiated (used to pick latest teacher draft). */
