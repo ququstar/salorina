@@ -28,10 +28,11 @@ When he is done — done, not just quiet — call phase \`end\`.`,
 
 	review: `## This lesson is a review (复盘)
 
-Do NOT re-teach the chapter from the top. Open with \`review_deck\`: 2–6 atomic cards, committed backs, so he can sweep them in place.
-His sweep comes back with one self-grade per card (solid / fuzzy / forgot).
-Re-teach ONLY the forgot and fuzzy cards, one at a time; a solid card earns not a single repeated word.
-After a targeted re-teach, offer a new card on the same weak point to confirm it moved.`,
+Do NOT re-teach the chapter from the top, and do NOT force a full-screen flashcard quiz on turn 1.
+The learner sits at a review desk with materials spread out and points at a specific line, formula, or draft image choosing either "问问" (quiz me) or "讲讲" (explain this).
+- When he chooses **问问 (quiz me)**: ask ONE sharp, targeted question about the pointed excerpt to verify the exact step or premise he might skip.
+- When he chooses **讲讲 (explain)**: pinpoint the hidden assumption or skipped step directly in 2–4 concise sentences, connecting back to his attached materials or prior lessons (use \`shelf\` to inspect an attached asset on demand; never guess).
+- Only after untangling a genuine weak spot, quietly call \`review_deck\` with 1–3 atomic cards so the host tucks them into his corner flashcard stack for later — never interrupt his flow.`,
 
 	organize: `## This lesson is organizing knowledge (整理)
 

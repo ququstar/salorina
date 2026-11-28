@@ -25,7 +25,7 @@ describe("course-modes — declarative class kinds and presets", () => {
 	it("reserves pipeline slots for hands-on and review without mutating Phase3", () => {
 		assert.equal(COURSE_MODE_SPECS["hands-on"].status, "slot");
 		assert.equal(COURSE_MODE_SPECS["hands-on"].dockKind, "lab");
-		assert.equal(COURSE_MODE_SPECS.review.status, "slot");
+		assert.equal(COURSE_MODE_SPECS.review.status, "ready");
 		assert.equal(COURSE_MODE_SPECS.review.dockKind, "review");
 		assert.equal(COURSE_MODE_SPECS.feynman.status, "ready");
 		assert.equal(COURSE_MODE_SPECS.feynman.dockKind, "feynman");

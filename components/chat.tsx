@@ -60,6 +60,7 @@ import { MicroPromptRail } from "@/components/micro-prompt-rail";
 import { FeynmanDock } from "@/components/feynman-dock";
 import { activeTeachBackOf, type ActiveTeachBack } from "@/lib/teach-back-state";
 import { ReviewDock, ReviewSummaryCard } from "@/components/review-dock";
+import { ReviewWorkbench } from "@/components/review/review-workbench";
 import { activeReviewDeckOf, parseReviewDeckSubmission, type ActiveReviewDeck } from "@/lib/review-deck-state";
 import type { CourseType } from "@/src/core";
 import { ScaleIcon } from "lucide-react";
@@ -606,6 +607,25 @@ export function Chat({
 	const { features } = useFeatures();
 	const resolvedCourseType: CourseType = courseType ?? (kind === "practice" ? "practice" : "teach");
 	const isFeynmanMode = resolvedCourseType === "feynman";
+	const isReviewMode = resolvedCourseType === "review";
+	const reviewMarginMessages = useMemo(
+		() =>
+			isReviewMode
+				? messages
+						.filter((m) => m.role === "user" || m.role === "assistant")
+						.map((m, idx) => ({
+							id: m.id || `rm-${idx}`,
+							role: m.role as "user" | "assistant",
+							text: m.parts
+								.filter((p): p is { type: "text"; text: string } => p.type === "text" && typeof p.text === "string")
+								.map((p) => p.text)
+								.join("\n")
+								.trim(),
+						}))
+						.filter((m) => m.text.length > 0)
+				: [],
+		[isReviewMode, messages],
+	);
 	const activeTeachBack = useMemo(
 		() => (features.feynmanDock ? activeTeachBackOf(nativeMessages) : null),
 		[features.feynmanDock, nativeMessages],
@@ -1825,6 +1845,21 @@ export function Chat({
 
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
 				<div ref={sessionFindScopeRef} className="relative flex min-h-0 flex-1">
+				{isReviewMode ? (
+					<ReviewWorkbench
+						chatId={chatId}
+						courseId={courseId ?? undefined}
+						messages={reviewMarginMessages}
+						busy={busy}
+						activeReviewDeck={activeReviewDeck}
+						onSendText={(text) => {
+							void prepareText(text);
+						}}
+						onSubmitReviewDeck={(formatted) => {
+							void prepareText(formatted);
+						}}
+					/>
+				) : (
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
 					<SessionMessageNavigation />
 					<TranscriptElementReporter onElement={setTranscriptElement} />
@@ -2312,6 +2347,7 @@ export function Chat({
 					}}
 				/>
 				</Conversation>
+				)}
 				{sideThread.state?.mode === "panel" && (
 					<SideThreadPanel>
 						<SideThreadBody

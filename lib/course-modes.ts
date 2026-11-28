@@ -75,10 +75,10 @@ export const COURSE_MODE_SPECS: Record<CourseType, CourseModeSpec> = {
 	},
 	review: {
 		type: "review",
-		underlyingKind: "practice",
+		underlyingKind: "teach",
 		dockKind: "review",
 		defaultShelfTab: "review-desk",
-		status: "slot",
+		status: "ready",
 	},
 };
 
