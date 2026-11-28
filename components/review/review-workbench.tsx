@@ -14,10 +14,13 @@ import {
 	type DeskMaterial,
 	type ExternalDraftInput,
 	type ReviewMaterialLeaf,
+	type ReviewWorkbenchError,
 } from "@/lib/review-workbench";
 import type { ActiveReviewDeck } from "@/lib/review-deck-state";
 import { useLocale } from "@/lib/i18n/locale-context";
 import type { AssetListItem, ChatListItem } from "@/src/core";
+
+export type { ReviewWorkbenchError };
 
 /** The tutor margin's dictation destination: one shared recorder, addressed so
  *  margin speech never leaks into the main composer's draft. */
@@ -77,6 +80,7 @@ export interface ReviewWorkbenchProps {
 	courseId?: string;
 	messages: readonly ReviewMarginMessage[];
 	busy: boolean;
+	compacting?: boolean;
 	activeReviewDeck: ActiveReviewDeck | null;
 	/** Returns the host's verdict: `false` means the interjection was refused
 	 *  (chat.tsx `prepareText`), so the margin keeps its draft (R2 item 6). */
@@ -86,6 +90,11 @@ export interface ReviewWorkbenchProps {
 	dictation?: Dictation;
 	/** REV-2: abort the in-flight turn from the margin composer. */
 	onStop?: () => void;
+	error?: ReviewWorkbenchError | null;
+	preparationError?: string | null;
+	retryable?: boolean;
+	onRetryFailedTurn?: () => void;
+	onDismissError?: () => void;
 	/** REV-1 bridge: the host's scoped dictation appends through this ref, so
 	 *  speech lands in the same draft the composer, folding and submit use. */
 	marginDraftAppendRef?: { current: ((text: string) => void) | null };
@@ -103,11 +112,17 @@ export function ReviewWorkbench({
 	courseId,
 	messages,
 	busy,
+	compacting = false,
 	activeReviewDeck,
 	onSendText,
 	onSubmitReviewDeck,
 	dictation,
 	onStop,
+	error,
+	preparationError,
+	retryable,
+	onRetryFailedTurn,
+	onDismissError,
 	marginDraftAppendRef,
 }: ReviewWorkbenchProps) {
 	const { locale } = useLocale();
@@ -138,6 +153,11 @@ export function ReviewWorkbench({
 		},
 		[setMarginDraft],
 	);
+
+	// Auto-unfold the margin when margin dictation becomes active while collapsed
+	useEffect(() => {
+		if (dictation?.active && marginCollapsed) setMarginCollapsed(false);
+	}, [dictation?.active, marginCollapsed]);
 
 	// Publish the appender for the page's `review-margin` dictation controller,
 	// and drop it on unmount (F3): a late flush must never write into a dead draft.
@@ -469,6 +489,7 @@ export function ReviewWorkbench({
 					messages={messages}
 					attachedSources={attachedSources}
 					busy={busy}
+					compacting={compacting}
 					collapsed={marginCollapsed}
 					onToggleCollapsed={() => setMarginCollapsed((v) => !v)}
 					onToggleSource={(id) =>
@@ -479,6 +500,11 @@ export function ReviewWorkbench({
 					onSendText={handleDirectSend}
 					dictation={dictation}
 					onStop={onStop}
+					error={error}
+					preparationError={preparationError}
+					retryable={retryable}
+					onRetryFailedTurn={onRetryFailedTurn}
+					onDismissError={onDismissError}
 					draft={marginDraft}
 					onDraftChange={setMarginDraft}
 					readDraft={readMarginDraft}

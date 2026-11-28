@@ -204,6 +204,56 @@ export function buildReviewMaterialTree(input: {
 	};
 }
 
+export interface ReviewWorkbenchError {
+	message: string;
+	headline: string;
+	detail?: string;
+}
+
+export interface WaterfallPreviewClampInput {
+	rowTop: number;
+	panelTop: number;
+	panelHeight: number;
+	previewHeight?: number;
+	viewportHeight?: number;
+	margin?: number;
+}
+
+/**
+ * Clamp the vertical offset of a waterfall hover preview card against both the
+ * waterfall panel bounds and the bottom edge of the viewport.
+ */
+export function clampWaterfallPreviewTop(input: WaterfallPreviewClampInput): number {
+	const previewHeight = input.previewHeight ?? 240;
+	const margin = input.margin ?? 12;
+	const raw = input.rowTop - input.panelTop;
+	const panelMaxTop = Math.max(0, input.panelHeight - previewHeight);
+	const viewportMaxTop =
+		typeof input.viewportHeight === "number"
+			? Math.max(0, input.viewportHeight - margin - previewHeight - input.panelTop)
+			: panelMaxTop;
+	const maxTop = Math.min(panelMaxTop, viewportMaxTop);
+	return Math.round(Math.min(Math.max(0, raw), maxTop));
+}
+
+/**
+ * Precedence for the TutorMargin primary action button / Enter submit across
+ * idle, busy, active-dictation, and stop states (matches Composer & Organize).
+ */
+export function enterReviewMarginAction(state: {
+	busy: boolean;
+	hasDraft: boolean;
+	dictationActive: boolean;
+	hasStop: boolean;
+}): "stop" | "send" | "none" {
+	const canSend = state.hasDraft || state.dictationActive;
+	if (state.busy) {
+		if (canSend) return "send";
+		return state.hasStop ? "stop" : "none";
+	}
+	return canSend ? "send" : "none";
+}
+
 export interface WaterfallPlacementInput {
 	anchorLeft: number;
 	anchorRight: number;

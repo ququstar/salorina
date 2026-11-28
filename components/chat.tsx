@@ -1865,6 +1865,7 @@ export function Chat({
 						courseId={courseId ?? undefined}
 						messages={reviewMarginMessages}
 						busy={busy}
+						compacting={compacting}
 						activeReviewDeck={activeReviewDeck}
 						onSendText={(text) => prepareText(text)}
 						onSubmitReviewDeck={(formatted) => {
@@ -1872,6 +1873,14 @@ export function Chat({
 						}}
 						dictation={reviewMarginDictation}
 						onStop={abortInFlightTurn}
+						error={error ? { message: error.message, ...humanizeChatError(error.message, locale) } : null}
+						preparationError={preparationError ?? null}
+						retryable={retryable}
+						onRetryFailedTurn={retryFailedTurn}
+						onDismissError={() => {
+							clearError();
+							setPreparationError(undefined);
+						}}
 						marginDraftAppendRef={reviewMarginAppendRef}
 					/>
 				) : isOrganizeMode ? (

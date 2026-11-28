@@ -2,8 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileImageIcon, FileTextIcon, UploadIcon, XIcon } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { MessageResponse } from "@/components/ai-elements/message";
+import { useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { OverlayScrollArea } from "@/components/overlay-scroll";
+import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { REVIEW_DRAG_MIME } from "@/components/review/branch-waterfall";
 import {
 	splitDeskBlocks,
@@ -12,6 +15,7 @@ import {
 	type ReviewMaterialLeaf,
 } from "@/lib/review-workbench";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { MICRO_TRANSITION } from "@/lib/motion-tokens";
 import { cn } from "@/lib/utils";
 
 export interface DeskSurfaceProps {
@@ -46,6 +50,9 @@ export function DeskSurface({
 	onPickExternalFiles,
 }: DeskSurfaceProps) {
 	const { t } = useLocale();
+	const reducedMotion = useReducedMotion();
+	const controller = useOptionalInteractionLayers();
+	const sectionRef = useRef<HTMLElement>(null);
 	const [dragOver, setDragOver] = useState(false);
 	const [pointedBlock, setPointedBlock] = useState<{
 		materialId: string;
@@ -54,6 +61,20 @@ export function DeskSurface({
 	} | null>(null);
 	const blockRefs = useRef<Map<string, HTMLElement>>(new Map());
 	const quickGridRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		if (!pointedBlock) return;
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key !== "Escape" || e.defaultPrevented) return;
+			if (!isInteractionScopeEligible(sectionRef.current, controller)) return;
+			controller?.claimEscape(e);
+			e.preventDefault();
+			e.stopPropagation();
+			setPointedBlock(null);
+		};
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	}, [pointedBlock, controller]);
 
 	const activeMaterial = useMemo(
 		() => materials.find((m) => m.id === activeMaterialId) ?? materials[0] ?? null,
@@ -125,6 +146,7 @@ export function DeskSurface({
 
 	return (
 		<section
+			ref={sectionRef}
 			data-testid="review-desk-surface"
 			onDragOver={(e) => {
 				e.preventDefault();
@@ -159,7 +181,7 @@ export function DeskSurface({
 			) : null}
 
 			{!activeMaterial ? (
-				<OverlayScrollArea className="flex-1 px-6 py-6">
+				<OverlayScrollArea thumbClassName="rounded-[2px]" className="flex-1 px-6 py-6">
 					<div className="mx-auto flex max-w-2xl flex-col gap-5">
 						<div className="space-y-1">
 							<h2 className="text-base font-medium text-foreground">{t("reviewDesk.desk.emptyTitle")}</h2>
@@ -249,7 +271,7 @@ export function DeskSurface({
 						</span>
 					</div>
 
-					<OverlayScrollArea className="flex-1 px-6 py-5">
+					<OverlayScrollArea thumbClassName="rounded-[2px]" className="flex-1 px-6 py-5">
 						<div className="mx-auto max-w-2xl">
 							{activeMaterial.loading ? (
 								<div className="py-12 text-center text-xs text-muted-foreground">Loading…</div>
@@ -319,31 +341,41 @@ export function DeskSurface({
 														: "hover:border-border/50 hover:bg-accent/20",
 												)}
 											>
-												{isPointed ? (
-													<div
-														data-testid="point-to-ask-bar"
-														onClick={(e) => e.stopPropagation()}
-														className="absolute -top-8 right-2 z-10 inline-flex items-center gap-0.5 rounded-[2px] border border-border bg-popover p-0.5 shadow-md"
-													>
-														<button
-															type="button"
-															data-testid="point-ask-btn"
-															onClick={() => triggerPointAction("ask")}
-															className="cursor-pointer rounded-[2px] px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+												<AnimatePresence initial={false}>
+													{isPointed ? (
+														<motion.div
+															data-testid="point-to-ask-bar"
+															data-placement={idx === 0 ? "inside" : "above"}
+															initial={reducedMotion ? false : { opacity: 0, y: 2 }}
+															animate={{ opacity: 1, y: 0 }}
+															exit={reducedMotion ? undefined : { opacity: 0, y: 2 }}
+															transition={reducedMotion ? { duration: 0 } : MICRO_TRANSITION}
+															onClick={(e) => e.stopPropagation()}
+															className={cn(
+																"absolute right-2 z-10 inline-flex items-center gap-0.5 rounded-[2px] border border-border bg-popover p-0.5 shadow-sm",
+																idx === 0 ? "top-1.5" : "-top-8",
+															)}
 														>
-															{t("reviewDesk.desk.pointAsk")}
-														</button>
-														<span className="h-3 w-px bg-border" aria-hidden="true" />
-														<button
-															type="button"
-															data-testid="point-explain-btn"
-															onClick={() => triggerPointAction("explain")}
-															className="cursor-pointer rounded-[2px] px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
-														>
-															{t("reviewDesk.desk.pointExplain")}
-														</button>
-													</div>
-												) : null}
+															<button
+																type="button"
+																data-testid="point-ask-btn"
+																onClick={() => triggerPointAction("ask")}
+																className="cursor-pointer rounded-[2px] px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+															>
+																{t("reviewDesk.desk.pointAsk")}
+															</button>
+															<span className="h-3 w-px bg-border" aria-hidden="true" />
+															<button
+																type="button"
+																data-testid="point-explain-btn"
+																onClick={() => triggerPointAction("explain")}
+																className="cursor-pointer rounded-[2px] px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+															>
+																{t("reviewDesk.desk.pointExplain")}
+															</button>
+														</motion.div>
+													) : null}
+												</AnimatePresence>
 												<div className="text-sm [&_p:first-child]:mt-0 [&_p:last-child]:mb-0">
 													<MessageResponse>{block}</MessageResponse>
 												</div>
