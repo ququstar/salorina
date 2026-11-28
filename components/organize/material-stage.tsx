@@ -991,8 +991,8 @@ export function MaterialStage({
 					<div className="flex items-center justify-between gap-2 px-0.5">
 						<span className="font-ui text-[11px] tabular-nums text-muted-foreground">
 							{zh
-								? `已收入整理台 (${selectedMaterials.length})`
-								: `Staged (${selectedMaterials.length})`}
+								? `整理指令 · 已收 ${selectedMaterials.length} 份`
+								: `Organize brief · ${selectedMaterials.length} staged`}
 						</span>
 						<button
 							type="button"
@@ -1010,7 +1010,7 @@ export function MaterialStage({
 					<div data-testid="organize-staged-chips" className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2 py-1.5">
 						{selectedMaterials.length === 0 ? (
 							<span className="font-ui text-[11px] text-muted-foreground/70">
-								{zh ? "点选上方任意摘要/演示，或直接写下整理目标" : "Click cards above or type a goal below"}
+								{zh ? "点选上方材料；下面写「怎么整理」，提问请用主输入框" : "Pick cards above; describe HOW to organize here — ask questions in the main composer"}
 							</span>
 						) : (
 							<>
@@ -1081,8 +1081,8 @@ export function MaterialStage({
 							rows={2}
 							placeholder={
 								zh
-									? "整理目标（可选）"
-									: "Organize goal (optional)"
+									? "怎么整理？（例：做成概念对比表，标出易混边界）"
+									: "How should I organize? (e.g. a comparison table with the tricky boundaries)"
 							}
 							className="field-sizing-content lh-input max-h-40 min-h-[36px] w-full resize-none border-0 bg-transparent px-1 py-1 text-foreground outline-none placeholder:text-muted-foreground/60"
 						/>
