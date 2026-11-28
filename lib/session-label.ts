@@ -1,6 +1,6 @@
 /**
  * Owner rule 2026-11-28: a session that belongs to no course always shows a
- * forced "未归属" prefix in front of its name.
+ * forced "未归类" prefix in front of its name.
  *
  * The prefix is DERIVED AT RENDER TIME, never stored — so renaming a session can
  * edit its own title but can never remove the prefix. Move the session into a
@@ -8,7 +8,7 @@
  * and the prefix disappears on its own, because the rule is "no course → mark",
  * not "title starts with a word".
  */
-export const UNATTRIBUTED_PREFIX = "未归属 · ";
+export const UNATTRIBUTED_PREFIX = "未归类 · ";
 export const UNATTRIBUTED_PREFIX_EN = "Unfiled · ";
 
 export function unattributedPrefix(zh: boolean): string {
@@ -39,6 +39,6 @@ export function sessionDisplayTitle(
  * Dispatched on `window` when a session's course membership changes (the rail's
  * "移动到课程"). Surfaces that snapshot the session list — the organize/review
  * material trees — listen and refetch, because a snapshot taken before the move
- * keeps showing the old 未归属 mark.
+ * keeps showing the old 未归类 mark.
  */
 export const SESSION_MEMBERSHIP_EVENT = "lh:session-membership-changed";

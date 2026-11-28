@@ -174,7 +174,7 @@ export function buildReviewMaterialTree(input: {
 			id: `chat:${chat.id}`,
 			category: "lessons",
 			groupKey: `lessons:${unowned ? "unfiled" : typeKey}`,
-			groupLabel: unowned ? "未归属" : typeKey,
+			groupLabel: unowned ? "未归类" : typeKey,
 			title: leafTitle,
 			subtitle: `${chat.messageCount} msgs · ${shortDate(chat.updatedAt)}`,
 			preview: `${leafTitle} · ${typeKey} (${shortDate(chat.updatedAt)})`,
