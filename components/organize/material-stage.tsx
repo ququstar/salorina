@@ -985,10 +985,10 @@ export function MaterialStage({
 							if (!primaryDictation.blocked && !compacting) primaryDictation.toggle();
 						}
 					}}
-					className="pointer-events-auto flex w-full max-w-3xl flex-col gap-1.5 rounded-sm border border-border bg-card px-2.5 py-2 shadow-sm"
+					className="pointer-events-auto flex w-full max-w-3xl flex-col gap-2"
 				>
 					{/* Header row: staged count + collapse button (1 button) */}
-					<div className="flex items-center justify-between gap-2">
+					<div className="flex items-center justify-between gap-2 px-0.5">
 						<span className="font-ui text-[11px] tabular-nums text-muted-foreground">
 							{zh
 								? `已收入整理台 (${selectedMaterials.length})`
@@ -999,14 +999,15 @@ export function MaterialStage({
 							data-testid="organize-master-collapse"
 							onClick={handleCollapseMaster}
 							aria-label={zh ? "收起整理台" : "Collapse organize dock"}
-							className="flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-[3px] px-1.5 py-0.5 font-ui text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 						>
-							<ChevronDownIcon className="size-3.5" />
+							<span className="whitespace-nowrap">{zh ? "收起" : "Collapse"}</span>
+							<ChevronDownIcon className="size-3" />
 						</button>
 					</div>
 
 					{/* Staged materials chip tray (strictly <= 3 buttons) */}
-					<div data-testid="organize-staged-chips" className="flex flex-wrap items-center gap-1.5">
+					<div data-testid="organize-staged-chips" className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-sm border border-border/70 bg-card px-2 py-1.5">
 						{selectedMaterials.length === 0 ? (
 							<span className="font-ui text-[11px] text-muted-foreground/70">
 								{zh ? "点选上方任意摘要/演示，或直接写下整理目标" : "Click cards above or type a goal below"}
@@ -1051,7 +1052,7 @@ export function MaterialStage({
 					</div>
 
 					{/* Master prompt + Dictation + Primary Action (<= 2 buttons in action row) */}
-					<div className="flex flex-col gap-2">
+					<div className="flex flex-col gap-1.5 rounded-sm border border-border/70 bg-card px-2 py-1.5">
 						<textarea
 							ref={masterTextareaRef}
 							data-testid="organize-master-input"
