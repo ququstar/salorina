@@ -36,7 +36,7 @@ import { ThemeModeToggle } from "@/components/theme-mode-toggle";
 import { useFeatures } from "@/components/features-provider";
 import { getCourseModeSpec, getPresetSpec, ORDERED_COURSE_MODES } from "@/lib/course-modes";
 import { useLocale } from "@/lib/i18n/locale-context";
-import { sessionDisplayTitle } from "@/lib/session-label";
+import { sessionDisplayTitle, SESSION_MEMBERSHIP_EVENT } from "@/lib/session-label";
 import type { Locale, MessageKey } from "@/lib/i18n/messages";
 import { HostContentRootContext, HostRouteLifetimeProvider } from "@/components/host-content-root";
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
@@ -672,6 +672,10 @@ function SessionsSidebar({
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify(patch),
 				});
+				// This rail's own list already updated optimistically; the surfaces that
+				// snapshot the session list (organize/review material trees) must refetch
+				// or a moved session keeps its old 未归属 mark until a manual reload.
+				window.dispatchEvent(new Event(SESSION_MEMBERSHIP_EVENT));
 				void refresh();
 			} catch {
 				void refresh();

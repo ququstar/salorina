@@ -34,3 +34,11 @@ export function sessionDisplayTitle(
 	const prefix = unattributedPrefix(zh);
 	return base.startsWith(prefix) ? base : `${prefix}${base}`;
 }
+
+/**
+ * Dispatched on `window` when a session's course membership changes (the rail's
+ * "移动到课程"). Surfaces that snapshot the session list — the organize/review
+ * material trees — listen and refetch, because a snapshot taken before the move
+ * keeps showing the old 未归属 mark.
+ */
+export const SESSION_MEMBERSHIP_EVENT = "lh:session-membership-changed";

@@ -1,5 +1,7 @@
 "use client";
 
+import { SESSION_MEMBERSHIP_EVENT } from "@/lib/session-label";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftIcon, XIcon } from "lucide-react";
 import { LayoutGroup } from "motion/react";
@@ -120,7 +122,17 @@ export function OrganizeWorkbench({
 		};
 	}, []);
 
-	// Load course chats & assets
+	// Load course chats & assets. `membershipRevision` bumps when a session's course
+	// membership changes elsewhere (the rail's "移动到课程"): this tree is built from
+	// a snapshot taken here, so without a refetch a moved session keeps its old
+	// 未归属 mark — in the packaged app too, not just under the dev server.
+	const [membershipRevision, setMembershipRevision] = useState(0);
+	useEffect(() => {
+		const bump = () => setMembershipRevision((n) => n + 1);
+		window.addEventListener(SESSION_MEMBERSHIP_EVENT, bump);
+		return () => window.removeEventListener(SESSION_MEMBERSHIP_EVENT, bump);
+	}, []);
+
 	useEffect(() => {
 		let alive = true;
 		const qs = courseId ? `?courseId=${encodeURIComponent(courseId)}` : "";
@@ -139,7 +151,7 @@ export function OrganizeWorkbench({
 		return () => {
 			alive = false;
 		};
-	}, [courseId]);
+	}, [courseId, membershipRevision]);
 
 	const buckets = useMemo(
 		() =>

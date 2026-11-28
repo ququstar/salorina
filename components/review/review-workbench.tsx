@@ -1,5 +1,7 @@
 "use client";
 
+import { SESSION_MEMBERSHIP_EVENT } from "@/lib/session-label";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BranchWaterfallRail } from "@/components/review/branch-waterfall";
 import { CornerDeck, type CornerCard } from "@/components/review/corner-deck";
@@ -171,6 +173,15 @@ export function ReviewWorkbench({
 
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
+	// Course membership can change elsewhere (rail "移动到课程"). This tree is built
+	// from a snapshot, so a moved session would keep its old 未归属 mark until reload.
+	const [membershipRevision, setMembershipRevision] = useState(0);
+	useEffect(() => {
+		const bump = () => setMembershipRevision((n) => n + 1);
+		window.addEventListener(SESSION_MEMBERSHIP_EVENT, bump);
+		return () => window.removeEventListener(SESSION_MEMBERSHIP_EVENT, bump);
+	}, []);
+
 	// Fetch course assets, prior lessons, and review queue on mount / courseId change
 	useEffect(() => {
 		let alive = true;
@@ -202,7 +213,7 @@ export function ReviewWorkbench({
 		return () => {
 			alive = false;
 		};
-	}, [courseId]);
+	}, [courseId, membershipRevision]);
 
 	const buckets = useMemo(
 		() =>
