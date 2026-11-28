@@ -46,6 +46,7 @@ real document and tests it headlessly.
 - `grid` — `false` draws the frame only
 - `series[]` — exactly one of `fn` / `points: [[x,y], …]` / `bars: [[x,height], …]`, plus optional `label`, `color` (`accent muted warm cool ink`), `dashed`
 - `annotations[]` — `{ "at": [x, y], "text": "…" }`
+- `reveal` — `true` (house timing) or `{ "duration": seconds, "stagger": seconds }`: the picture appears in **reading order** — frame, grid, each series, then the marks that name what landed. Off by default, and skipped entirely for a learner whose system asks for reduced motion. Use it when the *order* is the lesson (a construction being built); leave it off for a picture the learner is looking up.
 
 ## License
 

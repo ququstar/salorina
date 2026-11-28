@@ -148,45 +148,48 @@ export function renderChart(spec: ChartSpec): SVGSVGElement {
 	const xTicks = niceTicks(x.min, x.max);
 	const yTicks = niceTicks(y.min, y.max);
 	if (spec.grid !== false) {
-		for (const tick of xTicks) svg.append(el("line", { x1: scaleX(tick), y1: plotTop, x2: scaleX(tick), y2: plotBottom, class: "lh-chart__grid" }));
-		for (const tick of yTicks) svg.append(el("line", { x1: plotLeft, y1: scaleY(tick), x2: plotRight, y2: scaleY(tick), class: "lh-chart__grid" }));
+		for (const tick of xTicks) svg.append(el("line", { x1: scaleX(tick), y1: plotTop, x2: scaleX(tick), y2: plotBottom, class: "lh-chart__grid", "data-reveal-step": 1 }));
+		for (const tick of yTicks) svg.append(el("line", { x1: plotLeft, y1: scaleY(tick), x2: plotRight, y2: scaleY(tick), class: "lh-chart__grid", "data-reveal-step": 1 }));
 	}
 
 	// Axes sit on the origin when it is in view, otherwise on the frame edge.
 	const axisY = y.min <= 0 && y.max >= 0 ? scaleY(0) : plotBottom;
 	const axisX = x.min <= 0 && x.max >= 0 ? scaleX(0) : plotLeft;
-	svg.append(el("line", { x1: plotLeft, y1: axisY, x2: plotRight, y2: axisY, class: "lh-chart__axis" }));
-	svg.append(el("line", { x1: axisX, y1: plotTop, x2: axisX, y2: plotBottom, class: "lh-chart__axis" }));
-	for (const tick of xTicks) svg.append(text(label(tick), { x: scaleX(tick), y: axisY + 18, class: "lh-chart__tick", "text-anchor": "middle" }));
+	svg.append(el("line", { x1: plotLeft, y1: axisY, x2: plotRight, y2: axisY, class: "lh-chart__axis", "data-reveal-step": 0 }));
+	svg.append(el("line", { x1: axisX, y1: plotTop, x2: axisX, y2: plotBottom, class: "lh-chart__axis", "data-reveal-step": 0 }));
+	for (const tick of xTicks) svg.append(text(label(tick), { x: scaleX(tick), y: axisY + 18, class: "lh-chart__tick", "text-anchor": "middle", "data-reveal-step": 0 }));
 	for (const tick of yTicks) {
 		// The origin is labelled once: when the x axis crosses zero, the x tick
 		// already puts a "0" there and a second one collides with it.
 		if (tick === 0 && x.min <= 0 && x.max >= 0) continue;
-		svg.append(text(label(tick), { x: axisX - 8, y: scaleY(tick) + 4, class: "lh-chart__tick", "text-anchor": "end" }));
+		svg.append(text(label(tick), { x: axisX - 8, y: scaleY(tick) + 4, class: "lh-chart__tick", "text-anchor": "end", "data-reveal-step": 0 }));
 	}
-	if (spec.x?.label) svg.append(text(spec.x.label, { x: (plotLeft + plotRight) / 2, y: HEIGHT - 10, class: "lh-chart__label", "text-anchor": "middle" }));
+	if (spec.x?.label) svg.append(text(spec.x.label, { x: (plotLeft + plotRight) / 2, y: HEIGHT - 10, class: "lh-chart__label", "text-anchor": "middle", "data-reveal-step": 0 }));
 	if (spec.y?.label) {
-		const node = text(spec.y.label, { x: 0, y: 0, class: "lh-chart__label", "text-anchor": "middle", transform: `translate(16 ${(plotTop + plotBottom) / 2}) rotate(-90)` });
+		const node = text(spec.y.label, { x: 0, y: 0, class: "lh-chart__label", "text-anchor": "middle", transform: `translate(16 ${(plotTop + plotBottom) / 2}) rotate(-90)`, "data-reveal-step": 0 });
 		svg.append(node);
 	}
 
+	// Reveal order is the reading order: frame, then the grid, then one series
+	// at a time, then the marks that name what just landed.
 	const plot = el("g", { "clip-path": `url(#${clipId})` });
-	for (const series of spec.series) {
+	for (const [seriesIndex, series] of spec.series.entries()) {
+		const step = 2 + seriesIndex;
 		const color = colorOf(series);
 		if (series.bars) {
 			const width = Math.max(2, (plotRight - plotLeft) / Math.max(series.bars.length * 1.6, 8));
 			for (const [x0, height] of series.bars) {
 				const top = scaleY(Math.max(height, 0));
 				const bottom = scaleY(Math.min(height, 0));
-				plot.append(el("rect", { x: scaleX(x0) - width / 2, y: top, width, height: Math.max(bottom - top, 1), fill: color, class: "lh-chart__bar" }));
+				plot.append(el("rect", { x: scaleX(x0) - width / 2, y: top, width, height: Math.max(bottom - top, 1), fill: color, class: "lh-chart__bar", "data-reveal-step": step }));
 			}
 			continue;
 		}
 		if (series.points) {
 			const ordered = [...series.points].sort((a, b) => a[0] - b[0]);
 			const d = ordered.map(([px, py], index) => `${index === 0 ? "M" : "L"}${scaleX(px).toFixed(2)},${scaleY(py).toFixed(2)}`).join(" ");
-			plot.append(el("path", { d, fill: "none", stroke: color, class: series.dashed ? "lh-chart__line lh-chart__line--dashed" : "lh-chart__line" }));
-			for (const [px, py] of ordered) plot.append(el("circle", { cx: scaleX(px), cy: scaleY(py), r: 3.5, fill: color, class: "lh-chart__point" }));
+			plot.append(el("path", { d, fill: "none", stroke: color, class: series.dashed ? "lh-chart__line lh-chart__line--dashed" : "lh-chart__line", "data-reveal-step": step }));
+			for (const [px, py] of ordered) plot.append(el("circle", { cx: scaleX(px), cy: scaleY(py), r: 3.5, fill: color, class: "lh-chart__point", "data-reveal-step": step }));
 			continue;
 		}
 		if (!series.fn) continue;
@@ -204,15 +207,16 @@ export function renderChart(spec: ChartSpec): SVGSVGElement {
 			d += `${drawing ? "L" : "M"}${scaleX(px).toFixed(2)},${scaleY(py).toFixed(2)} `;
 			drawing = true;
 		}
-		plot.append(el("path", { d: d.trim(), fill: "none", stroke: color, class: series.dashed ? "lh-chart__line lh-chart__line--dashed" : "lh-chart__line" }));
+		plot.append(el("path", { d: d.trim(), fill: "none", stroke: color, class: series.dashed ? "lh-chart__line lh-chart__line--dashed" : "lh-chart__line", "data-reveal-step": step }));
 	}
 	svg.append(plot);
 
+	const annotationStep = 2 + spec.series.length;
 	for (const annotation of spec.annotations ?? []) {
 		const cx = scaleX(annotation.at[0]);
 		const cy = scaleY(annotation.at[1]);
-		svg.append(el("circle", { cx, cy, r: 4.5, class: "lh-chart__marker" }));
-		svg.append(text(annotation.text, { x: cx + 10, y: cy - 10, class: "lh-chart__note" }));
+		svg.append(el("circle", { cx, cy, r: 4.5, class: "lh-chart__marker", "data-reveal-step": annotationStep }));
+		svg.append(text(annotation.text, { x: cx + 10, y: cy - 10, class: "lh-chart__note", "data-reveal-step": annotationStep }));
 	}
 
 	const labelled = spec.series.filter((series) => series.label);

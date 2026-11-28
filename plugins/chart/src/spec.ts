@@ -39,6 +39,10 @@ export interface ChartSpec {
 	grid?: boolean;
 	series: ChartSeries[];
 	annotations?: ChartAnnotation[];
+	/** Reveal the picture in the order it is meant to be read. `true` uses the
+	 *  house timing; an object tunes it. Off by default: a redraw of an old
+	 *  message must not replay an animation the learner already watched. */
+	reveal?: boolean | { duration?: number; stagger?: number };
 }
 
 export type ParseResult = { ok: true; spec: ChartSpec } | { ok: false; error: string };
@@ -49,8 +53,14 @@ const MAX_ANNOTATIONS = 12;
 const MAX_TITLE = 120;
 const MAX_EXPRESSION = 200;
 const MAX_VALUE = 1e6;
+/** Reveal timing bounds, in seconds — long enough to be seen, short enough to
+ *  not hold up reading (the total is duration + stagger × steps). */
+const REVEAL_MIN_DURATION = 0.15;
+const REVEAL_MAX_DURATION = 1.2;
+const REVEAL_MIN_STAGGER = 0;
+const REVEAL_MAX_STAGGER = 0.6;
 
-const TOP_KEYS = ["title", "x", "y", "grid", "series", "annotations"] as const;
+const TOP_KEYS = ["title", "x", "y", "grid", "series", "annotations", "reveal"] as const;
 const SERIES_KEYS = ["fn", "points", "bars", "label", "color", "dashed"] as const;
 const AXIS_KEYS = ["min", "max", "label"] as const;
 const ANNOTATION_KEYS = ["at", "text"] as const;
@@ -220,6 +230,26 @@ export function parseChartSpec(source: string): ParseResult {
 		if (typeof raw.grid !== "boolean") return { ok: false, error: "grid must be true or false." };
 		spec.grid = raw.grid;
 	}
+	if (raw.reveal !== undefined) {
+		if (raw.reveal === true || raw.reveal === false) {
+			spec.reveal = raw.reveal;
+		} else if (isRecord(raw.reveal)) {
+			const unknownReveal = rejectUnknownKeys(raw.reveal, ["duration", "stagger"], "reveal");
+			if (unknownReveal) return { ok: false, error: unknownReveal };
+			const reveal: { duration?: number; stagger?: number } = {};
+			if (raw.reveal.duration !== undefined) {
+				if (!finite(raw.reveal.duration)) return { ok: false, error: "reveal.duration must be a number of seconds." };
+				reveal.duration = Math.min(REVEAL_MAX_DURATION, Math.max(REVEAL_MIN_DURATION, raw.reveal.duration));
+			}
+			if (raw.reveal.stagger !== undefined) {
+				if (!finite(raw.reveal.stagger)) return { ok: false, error: "reveal.stagger must be a number of seconds." };
+				reveal.stagger = Math.min(REVEAL_MAX_STAGGER, Math.max(REVEAL_MIN_STAGGER, raw.reveal.stagger));
+			}
+			spec.reveal = reveal;
+		} else {
+			return { ok: false, error: 'reveal must be true, false, or { "duration": seconds, "stagger": seconds }.' };
+		}
+	}
 	if (!Array.isArray(raw.series) || raw.series.length === 0) return { ok: false, error: "series must be a non-empty array." };
 	if (raw.series.length > MAX_SERIES) return { ok: false, error: `series has ${raw.series.length} entries (max ${MAX_SERIES}).` };
 	for (const [index, entry] of raw.series.entries()) {
@@ -356,4 +386,19 @@ export function compileFunction(expression: string): ((x: number) => number) | s
 	} catch (error) {
 		return error instanceof Error ? error.message : "invalid expression.";
 	}
+}
+
+export interface RevealTiming {
+	duration: number;
+	stagger: number;
+}
+
+/** The house timing, or the teacher's tuned one; null when nothing animates. */
+export function revealTiming(spec: ChartSpec): RevealTiming | null {
+	if (!spec.reveal) return null;
+	if (spec.reveal === true) return { duration: 0.42, stagger: 0.14 };
+	return {
+		duration: spec.reveal.duration ?? 0.42,
+		stagger: spec.reveal.stagger ?? 0.14,
+	};
 }
