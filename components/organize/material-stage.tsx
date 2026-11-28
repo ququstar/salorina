@@ -985,7 +985,7 @@ export function MaterialStage({
 							if (!primaryDictation.blocked && !compacting) primaryDictation.toggle();
 						}
 					}}
-					className="pointer-events-auto flex w-full max-w-3xl flex-col gap-2 rounded-sm border border-border bg-card p-3 shadow-sm"
+					className="pointer-events-auto flex w-full max-w-3xl flex-col gap-1.5 rounded-sm border border-border/70 bg-card/70 px-2.5 py-2 shadow-sm"
 				>
 					{/* Header row: staged count + collapse button (1 button) */}
 					<div className="flex items-center justify-between gap-2">
@@ -999,7 +999,7 @@ export function MaterialStage({
 							data-testid="organize-master-collapse"
 							onClick={handleCollapseMaster}
 							aria-label={zh ? "收起整理台" : "Collapse organize dock"}
-							className="flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 font-ui text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							className="flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 						>
 							<span>{zh ? "收起" : "Collapse"}</span>
 							<ChevronDownIcon className="size-3" />
@@ -1081,10 +1081,10 @@ export function MaterialStage({
 							rows={2}
 							placeholder={
 								zh
-									? "统筹整理要求（可选，如：做成概念对比表 + 易混边界；发起后将先遮罩老师草稿，等你写几句脉络再解锁对照）"
-									: "Optional organize goal (e.g. comparison table + boundaries). Teacher draft stays veiled until you write a few lines first."
+									? "整理目标（可选）"
+									: "Organize goal (optional)"
 							}
-							className="field-sizing-content lh-input max-h-40 min-h-[44px] w-full resize-none rounded-sm border border-border bg-background px-3 py-2 text-foreground outline-none focus:border-primary/70"
+							className="field-sizing-content lh-input max-h-40 min-h-[36px] w-full resize-none border-0 bg-transparent px-1 py-1 text-foreground outline-none placeholder:text-muted-foreground/60"
 						/>
 						<div className="flex items-center justify-between gap-2">
 							{primaryDictation ? (
@@ -1093,8 +1093,8 @@ export function MaterialStage({
 									disabled={compacting}
 								/>
 							) : (
-								<span className="font-ui text-[11px] text-muted-foreground">
-									{zh ? "↵ 发起整理 · ⇧↵ 换行" : "↵ start · ⇧↵ newline"}
+								<span className="font-ui text-[10px] text-muted-foreground/60">
+									{zh ? "↵ 发起 · ⇧↵ 换行" : "↵ start · ⇧↵ newline"}
 								</span>
 							)}
 							<button
@@ -1112,7 +1112,7 @@ export function MaterialStage({
 								disabled={compacting || masterAction === "none"}
 								onClick={() => void submitMaster()}
 								className={cn(
-									"flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-3.5 font-ui text-xs font-medium transition-opacity disabled:cursor-not-allowed disabled:opacity-40",
+									"flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-sm px-2.5 font-ui text-[11px] font-medium transition-opacity disabled:cursor-not-allowed disabled:opacity-40",
 									masterAction === "stop"
 										? "border border-border bg-secondary text-foreground hover:bg-accent"
 										: "bg-primary text-primary-foreground",
