@@ -550,6 +550,8 @@ export function OrganizeWorkbench({
 							onStop={onStop}
 							onDropExternalFiles={ingestExternalFiles}
 							onPickExternalFiles={() => fileInputRef.current?.click()}
+							demoMode={demoMode}
+							onToggleDemoMode={toggleDemoMode}
 						/>
 					) : (
 						<SynthesisStudio
