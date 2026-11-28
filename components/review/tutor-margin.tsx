@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ArrowUpIcon, CornerUpLeftIcon, PanelRightCloseIcon, PanelRightOpenIcon } from "lucide-react";
+import { useReducedMotion } from "motion/react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { OverlayScrollArea } from "@/components/overlay-scroll";
@@ -64,22 +65,7 @@ export function TutorMargin({
 }: TutorMarginProps) {
 	const { t } = useLocale();
 	const [draft, setDraft] = useState("");
-
-	if (collapsed) {
-		return (
-			<div className="flex shrink-0 flex-col items-center border-l border-border bg-card/30 px-1.5 py-2">
-				<button
-					type="button"
-					data-testid="review-margin-expand"
-					aria-label={t("reviewDesk.margin.title")}
-					onClick={onToggleCollapsed}
-					className="flex size-7 cursor-pointer items-center justify-center rounded-[3px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-				>
-					<PanelRightOpenIcon className="size-4" />
-				</button>
-			</div>
-		);
-	}
+	const reducedMotion = useReducedMotion();
 
 	const submit = () => {
 		const trimmed = draft.trim();
@@ -88,11 +74,49 @@ export function TutorMargin({
 		onSendText(trimmed);
 	};
 
+	const enabledSourceCount = attachedSources.filter((source) => source.enabled).length;
+
 	return (
 		<aside
 			data-testid="review-tutor-margin"
-			className="flex min-h-0 w-[34%] min-w-[290px] max-w-[440px] shrink-0 flex-col border-l border-border bg-card/35"
+			data-collapsed={collapsed ? "true" : undefined}
+			className={cn(
+				"flex min-h-0 shrink-0 flex-col border-l border-border bg-card/35",
+				!reducedMotion && "transition-[width] duration-200",
+				collapsed ? "w-9" : "w-[34%] min-w-[290px] max-w-[440px]",
+			)}
 		>
+			{collapsed ? (
+				<div data-testid="review-margin-rail" className="flex flex-col items-center gap-2 px-1 py-2">
+					<button
+						type="button"
+						data-testid="review-margin-expand"
+						aria-label={t("reviewDesk.margin.title")}
+						title={t("reviewDesk.margin.title")}
+						onClick={onToggleCollapsed}
+						className="flex size-7 cursor-pointer items-center justify-center rounded-[3px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+					>
+						<PanelRightOpenIcon className="size-4" />
+					</button>
+					<span data-testid="review-margin-rail-count" className="font-mono text-[10px] tabular-nums text-muted-foreground">
+						{messages.length}
+					</span>
+					{enabledSourceCount > 0 ? (
+						<span
+							data-testid="review-margin-rail-sources"
+							className="font-mono text-[10px] tabular-nums text-muted-foreground/70"
+						>
+							{enabledSourceCount}
+						</span>
+					) : null}
+					{busy ? <BrailleSpinner className="h-3" /> : null}
+				</div>
+			) : null}
+			<div
+				data-testid="review-margin-body"
+				hidden={collapsed}
+				className={cn("min-h-0 flex-1 flex-col", collapsed ? "hidden" : "flex")}
+			>
 			<div className="flex items-center justify-between border-b border-border/70 px-3 py-2">
 				<div className="flex items-center gap-2 text-xs font-medium text-foreground">
 					<span>{t("reviewDesk.margin.title")}</span>
@@ -222,6 +246,7 @@ export function TutorMargin({
 					</div>
 				)}
 			</OverlayScrollArea>
+			</div>
 		</aside>
 	);
 }
