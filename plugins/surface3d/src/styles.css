@@ -1,0 +1,45 @@
+/* Surface 3D: the stage renders itself; this only frames it. */
+
+.lh-surface3d {
+	display: block;
+	margin: 0.75rem 0;
+}
+
+.lh-surface3d__title {
+	margin-bottom: 0.2rem;
+	font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--foreground);
+}
+
+.lh-surface3d__caption {
+	margin-bottom: 0.4rem;
+	font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+	font-size: 11.5px;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+
+.lh-surface3d__canvas {
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--background);
+	touch-action: none;
+	cursor: grab;
+}
+
+.lh-surface3d__canvas:active {
+	cursor: grabbing;
+}
+
+.lh-surface3d-error {
+	margin: 0.5rem 0;
+	padding: 0.6rem 0.75rem;
+	border-left: 3px solid var(--chart-warm, #c2410c);
+	background: color-mix(in srgb, var(--chart-warm, #c2410c) 8%, transparent);
+	font-size: 12.5px;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

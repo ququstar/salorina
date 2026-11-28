@@ -4,5 +4,6 @@
 	"drawing-pad",
 	"rich-code-blocks",
 	"chart",
-	"geometry"
+	"geometry",
+	"surface3d"
 ]

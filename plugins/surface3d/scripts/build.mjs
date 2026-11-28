@@ -1,0 +1,33 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const output = path.join(root, "dist");
+try {
+	if (fs.lstatSync(output).isSymbolicLink()) throw new Error("Refusing to build into a symlinked dist directory.");
+} catch (error) {
+	if (error.code !== "ENOENT") throw error;
+}
+fs.rmSync(output, { recursive: true, force: true });
+fs.mkdirSync(output, { recursive: true });
+
+const result = await build({
+	absWorkingDir: root,
+	bundle: true,
+	target: "es2022",
+	minify: true,
+	legalComments: "eof",
+	metafile: true,
+	entryPoints: ["src/main.ts"],
+	outfile: path.join(output, "main.js"),
+	format: "esm",
+	platform: "browser",
+});
+for (const input of Object.keys(result.metafile.inputs)) {
+	if (!input.startsWith("src/") && !input.startsWith("node_modules/")) throw new Error(`Unexpected runtime input: ${input}`);
+}
+for (const file of ["manifest.json", "README.md", "THIRD-PARTY.md"]) fs.copyFileSync(path.join(root, file), path.join(output, file));
+fs.copyFileSync(path.join(root, "src/styles.css"), path.join(output, "styles.css"));
+console.log(`Built Surface 3D plugin only: ${output}`);

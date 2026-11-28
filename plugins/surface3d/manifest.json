@@ -1,0 +1,10 @@
+{
+	"apiVersion": 1,
+	"id": "surface3d",
+	"name": "Surface 3D",
+	"version": "0.1.0",
+	"minAppVersion": "0.4.1",
+	"description": "A rotatable 3D surface from a function of two variables, on a stage the host owns: drag to turn, scroll to zoom, colour by height. For the cases where the third dimension IS the point.",
+	"main": "main.js",
+	"styles": "styles.css"
+}
