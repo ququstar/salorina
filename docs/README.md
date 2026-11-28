@@ -16,6 +16,7 @@
 - [Prompt composition](../src/agent/prompts/README.md) — source fragments and user overrides.
 - [Tool-content recovery](tool-content-recovery.md) — display-only recovery of model-authored escaping defects.
 - [Desktop builds and releases](desktop-release.md) — packaging, release gates, and updates.
+- [Reference library and motion budget](reference-library.md) — which animation/3D capabilities ship here, which reference material exists on the owner's machine, and the check that keeps exaggerated effects out of product code.
 
 ## Teaching method
 
