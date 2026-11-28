@@ -114,6 +114,10 @@ export function SynthesisStudio({
 	/** Owner ask 2026-11-28: the rail needs searching and grouping once a session has a
 	 *  dozen staged materials. Rows carry their own group caption so the list stays one
 	 *  flat render (no nested lists to keep in sync). */
+	/** Owner ask 2026-11-28: citations should LOOK like objects, not raw tokens. This
+	 *  renders the draft with each `〔材料：…｜…〕` as a pill — preview only; the textarea
+	 *  stays a textarea so typing, cutting and moving keep working. */
+	const [showCitePreview, setShowCitePreview] = useState(false);
 	const [railQuery, setRailQuery] = useState("");
 	const railRows = useMemo(() => {
 		const q = railQuery.trim().toLowerCase();
@@ -377,6 +381,15 @@ const followUpInputRef = useRef(followUpInput);
 						<div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
 							{citeChips.length > 0 && (
 								<div data-testid="organize-cite-strip" className="flex flex-wrap items-center gap-1">
+									<button
+										type="button"
+										data-testid="organize-cite-preview-toggle"
+										aria-pressed={showCitePreview}
+										onClick={() => setShowCitePreview((on) => !on)}
+										className="cursor-pointer rounded-[3px] border border-border/60 px-1.5 py-0.5 font-ui text-[10px] text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+									>
+										{showCitePreview ? (zh ? "回到编辑" : "Edit") : zh ? "看成稿" : "Rendered"}
+									</button>
 									<span className="font-ui text-[10px] uppercase tracking-wider text-muted-foreground/70">
 										{zh ? "本稿引用" : "Cited"}
 									</span>
@@ -398,6 +411,25 @@ const followUpInputRef = useRef(followUpInput);
 									))}
 								</div>
 							)}
+							{showCitePreview ? (
+								<div
+									data-testid="organize-cite-preview"
+									className="min-h-[38vh] w-full flex-1 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-card p-4 font-ui text-[13px] leading-relaxed text-foreground"
+								>
+									{draftInput.split(/(〔材料：[^〕]+〕)/g).map((part, i) => {
+										const m = /^〔材料：([^｜〕]+)｜([^〕]+)〕$/.exec(part);
+										if (!m) return <span key={i}>{part}</span>;
+										return (
+											<span
+												key={i}
+												className="mx-0.5 inline-flex items-center gap-1 rounded-[3px] border border-border/70 bg-background px-1.5 py-0.5 align-baseline font-ui text-[11px] text-muted-foreground"
+											>
+												{m[1]}
+											</span>
+										);
+									})}
+								</div>
+							) : null}
 							<textarea
 							data-testid="organize-learner-draft-input"
 							value={draftInput}
@@ -443,7 +475,10 @@ const followUpInputRef = useRef(followUpInput);
 								e.preventDefault();
 								insertReference(token);
 							}}
-							className="lh-input min-h-[38vh] w-full flex-1 resize-none rounded-lg border border-border bg-background p-4 text-foreground outline-none focus:border-primary/70"
+							className={cn(
+								"lh-input min-h-[38vh] w-full flex-1 resize-none rounded-lg border border-border bg-background p-4 text-foreground outline-none focus:border-primary/70",
+								showCitePreview && "hidden",
+							)}
 					/>
 						</div>
 					</div>
