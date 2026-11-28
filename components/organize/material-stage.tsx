@@ -433,6 +433,39 @@ export function MaterialStage({
 	const dialogTransition = reducedMotion ? { duration: 0 } : STUDY_SPRING;
 	const barTransition = reducedMotion ? { duration: 0 } : MICRO_TRANSITION;
 
+	/**
+	 * Column stacks instead of CSS multi-column: `columns-*` re-balances whenever a
+	 * card's height changes, so hovering the LAST card of a column made cards jump
+	 * between columns ("卡来卡去", owner report 2026-11-28). Explicit stacks split
+	 * row-first (index % count) and a growing preview can only ever push its own
+	 * column down — which is also the original left-to-right reading order.
+	 */
+	const [columnCount, setColumnCount] = useState(1);
+	useEffect(() => {
+		const two = window.matchMedia("(min-width: 640px)");
+		const three = window.matchMedia("(min-width: 1024px)");
+		const sync = () => setColumnCount(three.matches ? 3 : two.matches ? 2 : 1);
+		sync();
+		two.addEventListener?.("change", sync);
+		three.addEventListener?.("change", sync);
+		return () => {
+			two.removeEventListener?.("change", sync);
+			three.removeEventListener?.("change", sync);
+		};
+	}, []);
+
+	function renderCardColumns(items: readonly OrganizeMaterialItem[]) {
+		return (
+			<div className="flex items-start gap-2.5">
+				{Array.from({ length: columnCount }, (_, column) => (
+					<div key={column} className="flex min-w-0 flex-1 flex-col gap-2.5">
+						{items.filter((_, index) => index % columnCount === column).map(renderMaterialCard)}
+					</div>
+				))}
+			</div>
+		);
+	}
+
 	const renderMaterialCard = (item: OrganizeMaterialItem) => {
 		const isSelected = selectedIds.has(item.id);
 		const isFocused = focusedMaterialId === item.id;
@@ -465,7 +498,7 @@ export function MaterialStage({
 		return (
 			<div
 				key={item.id}
-				className={cn("relative mb-2.5 break-inside-avoid", isHovered && !isFocused && "z-20")}
+				className={cn("relative flex flex-col", isHovered && !isFocused && "z-20")}
 				// Hover lives on the WRAPPER, not the card: the preview floats out of
 				// flow below the card, and a short close delay keeps it stable while
 				// the pointer crosses the gap (owner report 2026-11-28: an in-flow
@@ -777,9 +810,7 @@ export function MaterialStage({
 						</div>
 
 						{buckets.lectures.length > 0 ? (
-							<div className="columns-1 gap-x-2.5 sm:columns-2 lg:columns-3">
-								{buckets.lectures.map(renderMaterialCard)}
-							</div>
+							renderCardColumns(buckets.lectures)
 						) : (
 							<div className="rounded-sm border border-dashed border-border/80 px-4 py-5 font-ui text-xs text-muted-foreground">
 								{zh
@@ -802,9 +833,7 @@ export function MaterialStage({
 						</div>
 
 						{buckets.visuals.length > 0 ? (
-							<div className="columns-1 gap-x-2.5 sm:columns-2 lg:columns-3">
-								{buckets.visuals.map(renderMaterialCard)}
-							</div>
+							renderCardColumns(buckets.visuals)
 						) : (
 							<div className="rounded-sm border border-dashed border-border/60 px-4 py-3.5 font-ui text-xs text-muted-foreground/80">
 								{zh
@@ -828,10 +857,7 @@ export function MaterialStage({
 									</span>
 								</div>
 							</div>
-							<div className="columns-1 gap-x-2.5 sm:columns-2 lg:columns-3">
-								{buckets.notes.map(renderMaterialCard)}
-								{buckets.external.map(renderMaterialCard)}
-							</div>
+							{renderCardColumns([...buckets.notes, ...buckets.external])}
 						</section>
 					)}
 				</div>
