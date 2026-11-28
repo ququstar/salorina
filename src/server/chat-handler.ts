@@ -36,6 +36,7 @@ import { collectToolCallIds } from "./pi/call-ids.ts";
 import { providerEventNote } from "../agent/provider-events.ts";
 import { effectiveSettings, stores } from "./stores.ts";
 import { courseContinuityForChat } from "./continuity.ts";
+import { fenceRepairForMessages } from "./fence-lint.ts";
 import { getPluginAgentContributions, getPluginHost } from "./plugins.ts";
 import { preparePluginQuestionSubmission, reconcilePluginQuestionCompatibility, type QuestionTypeResolver } from "./plugin-questions.ts";
 import { searchAvailable, searchProvider } from "./search.ts";
@@ -688,6 +689,7 @@ export async function handleChatInput(
 			courseId: record?.courseId,
 			enabled: effective.features.sessionContinuity,
 		}),
+		fenceRepair: fenceRepairForMessages(record?.messages ?? []),
 		messages: asAgentMessages(agentMessages),
 		validateContext: (messages) => {
 			// This is the SDK's ACTUAL request, after both prepared references

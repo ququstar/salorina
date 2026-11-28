@@ -121,6 +121,9 @@ export interface AgentBuildOptions {
 	/** Optional prior-section summary within the same course (salt fork,
 	 *  controlled by features.sessionContinuity). */
 	courseContinuity?: string;
+	/** Optional host note reporting broken visual fences from the previous
+	 *  assistant turn so the model opens with a corrected fence (salt 0.7.9). */
+	fenceRepair?: string;
 	callPurpose?: { background: boolean };
 	requestCycle?: ChatGPTRequestCycle;
 	/** The initial transcript, as pi messages (the record IS agent state). */
@@ -232,6 +235,7 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 		narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt,
 		courseStrategy,
 		opts.courseContinuity,
+		opts.fenceRepair,
 	]
 		.filter(Boolean)
 		.join("\n\n---\n\n");
