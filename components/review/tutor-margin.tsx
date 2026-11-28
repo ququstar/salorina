@@ -237,6 +237,21 @@ export function TutorMargin({
 					<span>{t("reviewDesk.margin.title")}</span>
 					{busy ? <BrailleSpinner className="h-3" /> : null}
 				</div>
+				{/* Owner audit 2026-11-28: the same trap as organize — typing in the box turned
+				    the action into 发送 and the Stop affordance vanished while a turn still
+				    ran. The header keeps one, independent of what is typed. */}
+				{busy && onStop ? (
+					<button
+						type="button"
+						data-testid="review-margin-stop-header"
+						aria-label={t("dictation.stop")}
+						title={t("dictation.stop")}
+						onClick={onStop}
+						className="flex size-6 cursor-pointer items-center justify-center rounded-[3px] bg-destructive/10 text-destructive transition-colors hover:bg-destructive/20"
+					>
+						<SquareIcon className="size-3" fill="currentColor" />
+					</button>
+				) : null}
 				<button
 					type="button"
 					data-testid="review-margin-collapse"
