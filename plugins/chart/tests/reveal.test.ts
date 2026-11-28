@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseChartSpec, revealTiming } from "../src/spec.ts";
 import { renderChart } from "../src/render.ts";
-import { revealInReadingOrder } from "../src/main.ts";
+import { REVEAL_FRESH_MS, revealInReadingOrder, shouldRevealOnIntersect } from "../src/main.ts";
 
 class FakeNode {
 	children: FakeNode[] = [];
@@ -113,5 +113,19 @@ describe("reveal order and restraint", () => {
 		const svg = draw({ x: { min: -1, max: 1 }, series: [{ fn: "x" }], reveal: true });
 		revealInReadingOrder(svg as unknown as SVGSVGElement, { duration: 0.4, stagger: 0.1 });
 		assert.equal([...svg.walk()].filter((node) => node.animateCalls.length > 0).length, 0);
+	});
+});
+describe("when the reveal is allowed to run", () => {
+	it("runs for a fresh fence that just came on screen", () => {
+		assert.equal(shouldRevealOnIntersect(1000, 1000, true), true);
+		assert.equal(shouldRevealOnIntersect(1000, 2500, true), true);
+	});
+
+	it("stays still while the fence is off screen", () => {
+		assert.equal(shouldRevealOnIntersect(1000, 1200, false), false);
+	});
+
+	it("stays still for an old fence being scrolled back to", () => {
+		assert.equal(shouldRevealOnIntersect(1000, 1000 + REVEAL_FRESH_MS + 1, true), false);
 	});
 });

@@ -19,7 +19,17 @@
 export type LightSpec =
 	| { kind: "ambient"; color: string; intensity: number }
 	| { kind: "hemisphere"; sky: string; ground: string; intensity: number }
-	| { kind: "directional"; color: string; intensity: number; position: [number, number, number] };
+	| { kind: "directional"; color: string; intensity: number; position: [number, number, number] }
+	/** A lamp near the surface: the falloff is what makes the shading read as
+	 *  "a light in the room" instead of "sunlight from very far away". */
+	| {
+			kind: "point";
+			color: string;
+			intensity: number;
+			position: [number, number, number];
+			distance?: number;
+			decay?: number;
+	  };
 
 export interface StageLook {
 	background: { top: string; bottom: string };
@@ -131,11 +141,14 @@ export function stageLook(theme: StageTheme): StageLook {
 			background: { top: pal.bgTop, bottom: bgBottom },
 			lights: [
 				{ kind: "hemisphere", sky: "#d6e2f8", ground: "#222738", intensity: 0.72 },
-				{ kind: "directional", color: "#f8f4ec", intensity: 1.5, position: [2.2, 2.8, 1.8] },
+				// The key used to be a directional light 2.8 units out and up; at
+				// that distance the surface read flat and washed. A lamp with
+				// decay sits in the room instead.
+				{ kind: "point", color: "#f8f4ec", intensity: 9.5, position: [1.6, 2.0, 1.4], distance: 6.5, decay: 2 },
 				{ kind: "directional", color: pal.rim, intensity: 0.72, position: [-2.4, 1.4, -1.9] },
 				{ kind: "directional", color: "#cfd8ea", intensity: 0.24, position: [1.6, -0.5, -1.5] },
 			],
-			surface: { roughness: 0.36, metalness: 0.08, flatShading: false, opacity: 1 },
+			surface: { roughness: 0.36, metalness: 0.08, flatShading: false, opacity: 0.94 },
 			ramp: { low: pal.low, high: pal.high },
 			grid: { color: gridTint, opacity: 0.18, divisions: 12 },
 			axes: { color: axisTint, length: 1.32 },
@@ -149,11 +162,11 @@ export function stageLook(theme: StageTheme): StageLook {
 		background: { top: pal.bgTop, bottom: bgBottom },
 		lights: [
 			{ kind: "hemisphere", sky: "#f5f7fc", ground: "#d6d2cc", intensity: 0.86 },
-			{ kind: "directional", color: "#fbf8f3", intensity: 1.32, position: [2.2, 2.8, 1.8] },
+			{ kind: "point", color: "#fbf8f3", intensity: 8.6, position: [1.6, 2.0, 1.4], distance: 6.5, decay: 2 },
 			{ kind: "directional", color: pal.rim, intensity: 0.48, position: [-2.4, 1.4, -1.9] },
 			{ kind: "directional", color: "#dde2ec", intensity: 0.22, position: [1.6, -0.5, -1.5] },
 		],
-		surface: { roughness: 0.46, metalness: 0.04, flatShading: false, opacity: 1 },
+		surface: { roughness: 0.46, metalness: 0.04, flatShading: false, opacity: 0.96 },
 		ramp: { low: pal.low, high: pal.high },
 		grid: { color: gridTint, opacity: 0.18, divisions: 12 },
 		axes: { color: axisTint, length: 1.32 },

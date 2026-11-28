@@ -35,10 +35,42 @@ export async function activate(ctx: PluginFrontendContext): Promise<() => void> 
 			const svg = renderChart(parsed.spec);
 			container.append(svg);
 			const timing = revealTiming(parsed.spec);
-			if (timing) revealInReadingOrder(svg, timing);
+			if (timing) revealWhenVisible(svg, timing);
 		},
 	});
 	return () => unregister();
+}
+
+/** A fence that mounted a while ago is being re-read, not discovered: an
+ *  animation then replaying on scroll would be a stutter, not a reveal. */
+export const REVEAL_FRESH_MS = 4000;
+
+/** Should the reveal run now? Only for a FRESH mount that is actually on
+ *  screen — otherwise the learner scrolls down to a picture whose animation
+ *  finished while it was still below the fold. */
+export function shouldRevealOnIntersect(mountedAt: number, now: number, thresholdMet: boolean): boolean {
+	if (!thresholdMet) return false;
+	return now - mountedAt <= REVEAL_FRESH_MS;
+}
+
+/** Play the reveal when the fence first becomes visible; hold it back (a still
+ *  picture) for anything older, or when motion is unwelcome. */
+export function revealWhenVisible(svg: SVGSVGElement, timing: RevealTiming): void {
+	if (typeof window === "undefined") return;
+	if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+	const mountedAt = Date.now();
+	const play = () => revealInReadingOrder(svg, timing);
+	if (typeof IntersectionObserver !== "function") {
+		play();
+		return;
+	}
+	const observer = new IntersectionObserver((entries) => {
+		const visible = entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.35);
+		if (!visible) return;
+		observer.disconnect();
+		if (shouldRevealOnIntersect(mountedAt, Date.now(), true)) play();
+	});
+	observer.observe(svg);
 }
 
 /** Fade each reveal step in, in order. Silent when the learner asked for less
