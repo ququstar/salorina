@@ -48,9 +48,9 @@ function parseRgb(input: string | null): [number, number, number] | null {
 	const s = input.trim();
 	const hex = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(s);
 	if (hex) {
-		const raw = hex[1];
+		const raw = hex[1] ?? "";
 		if (raw.length === 3) {
-			return [parseInt(raw[0] + raw[0], 16), parseInt(raw[1] + raw[1], 16), parseInt(raw[2] + raw[2], 16)];
+			return [parseInt(raw[0]! + raw[0]!, 16), parseInt(raw[1]! + raw[1]!, 16), parseInt(raw[2]! + raw[2]!, 16)];
 		}
 		return [parseInt(raw.slice(0, 2), 16), parseInt(raw.slice(2, 4), 16), parseInt(raw.slice(4, 6), 16)];
 	}

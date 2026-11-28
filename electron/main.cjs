@@ -24,7 +24,7 @@
  *     would shadow every settings-page key change until restart.
  */
 
-const { app, BrowserWindow, Menu, ipcMain, nativeTheme, session, shell, dialog } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, nativeTheme, screen, session, shell, dialog } = require("electron");
 const { pickAttachmentPath } = require("./attachment-picker.cjs");
 const { createChatGPT, fileStore } = require("./chatgpt.cjs");
 const { attachChatGPTChild, trustedSender, chatGPTControl } = require("./chatgpt-ipc.cjs");
@@ -332,9 +332,19 @@ function openExternalLink(target) {
  *    external links go to the real browser via shell.openExternal, for
  *    http, https and mailto only (openExternalLink). */
 function createWindow(url, beforeLoad) {
+	// Fit the work area and open centred (salt fork, 2026-11-28). A fixed
+	// 1440×900 opened it wider than a smaller work area, which pushed the
+	// native window controls past the screen edge — the window could not be
+	// closed. The size stays 1440×900 on a large display, capped otherwise.
+	// `screen` is absent in the test stubs and in headless boots; fall back to
+	// the historical size there instead of refusing to open a window.
+	const area = (screen?.getPrimaryDisplay?.()?.workAreaSize) ?? { width: 1440, height: 900 };
+	const width = Math.min(1440, Math.max(640, area.width - 24));
+	const height = Math.min(900, Math.max(600, area.height - 24));
 	const win = new BrowserWindow({
-		width: 1440,
-		height: 900,
+		width,
+		height,
+		center: true,
 		title: PRODUCT_NAME,
 		// Merged chrome (owner, 2026-09-17): the system title bar is gone;
 		// the app's own 60px header bands ARE the title bar. The traffic
