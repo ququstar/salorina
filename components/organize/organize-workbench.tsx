@@ -3,7 +3,7 @@
 import { SESSION_MEMBERSHIP_EVENT } from "@/lib/session-label";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, SquareIcon, XIcon } from "lucide-react";
 import { LayoutGroup } from "motion/react";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { finishDictation, isDictationActive, type Dictation } from "@/components/dictation";
@@ -459,6 +459,22 @@ export function OrganizeWorkbench({
 				{/* Quiet 3-step stage ribbon */}
 				<div className="flex shrink-0 items-center justify-between border-b border-border bg-card/30 px-5 py-2">
 					<div className="flex items-center gap-3">
+						{/* Owner report 2026-11-28: stopping was not always reachable — stage 1 hides it
+						    as soon as the goal box has text (the button switches to 发起整理) and
+						    stage 2 rendered no stop at all. The ribbon owns one for every stage. */}
+						{busy && onStop ? (
+							<button
+								type="button"
+								data-testid="organize-stop-btn"
+								aria-label={zh ? "停止生成" : "Stop generating"}
+								title={zh ? "停止这一轮生成" : "Stop this turn"}
+								onClick={onStop}
+								className="flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-destructive/50 bg-destructive/10 px-2 py-0.5 font-ui text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
+							>
+								<SquareIcon className="size-3" fill="currentColor" />
+								{zh ? "停止" : "Stop"}
+							</button>
+						) : null}
 						{state.stage !== "selecting" && (
 							<button
 								type="button"
