@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { ChatSettings, ModelCatalogEntry, ModelCatalogResponse, ModelsSettings, UserSettings } from "@/src/core";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { prettyModel } from "@/components/usage-format";
@@ -40,7 +40,17 @@ export function catalogLimits(catalog: Pick<ModelCatalogResponse, "models">): Ma
  * changing the new-session default. Unpicked reads "—" (the
  * no-factory-fallback language: the UI never presents a default model).
  */
-export function ModelControl({ chatId, onModelChange }: { chatId?: string; onModelChange?: (model: string | undefined) => void }) {
+export function ModelControl({
+	chatId,
+	onModelChange,
+	editorial = false,
+	portalRef,
+}: {
+	chatId?: string;
+	onModelChange?: (model: string | undefined) => void;
+	editorial?: boolean;
+	portalRef?: RefObject<HTMLElement | null>;
+}) {
 	const { catalog, refresh } = useModelCatalog();
 	const [models, setModels] = useState<ModelsSettings | undefined>();
 	// A successful read with no settings is a legacy session; undefined
@@ -279,6 +289,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 			>
 				<ModelPickerPill
 					data-testid="stats-model"
+					className={editorial ? "rounded-sm bg-card shadow-sm backdrop-blur-none" : undefined}
 					onClick={() => openMenu("model")}
 					aria-expanded={open === "model"}
 				>{effectiveId ? prettyModel(effectiveId) : "—"}</ModelPickerPill>
@@ -293,6 +304,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 			>
 				<ModelPickerPill
 					data-testid="stats-thinking"
+					className={editorial ? "rounded-sm bg-card shadow-sm backdrop-blur-none" : undefined}
 					onClick={() => {
 						if (entry === undefined) return;
 						openMenu("thinking");
@@ -307,9 +319,12 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 			{open === "model" && (
 				<MenuShell
 					anchorRef={containerRef}
+					portalRef={portalRef}
 					testid="model-menu" onClose={() => { setOpen(null); return "closed"; }}
 					preferredSide="up"
-					menuClass="flex w-[22rem] flex-col rounded-xl border bg-card p-2 text-xs shadow-xl"
+					menuClass={editorial
+						? "flex w-[22rem] flex-col rounded-sm border bg-card p-2 text-xs shadow-sm"
+						: "flex w-[22rem] flex-col rounded-xl border bg-card p-2 text-xs shadow-xl"}
 				>
 					{error && <div className="mb-1.5 text-destructive">{error}</div>}
 					<ModelMenuList
@@ -317,6 +332,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 						effectiveId={effectiveId}
 						effectiveProvider={effectiveProvider}
 						onPick={pickModel}
+						editorial={editorial}
 						footer={
 							catalog && catalog.models.length === 0
 								? "No models — add a provider key in Keys"
@@ -331,14 +347,18 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 			{open === "thinking" && (
 				<MenuShell
 					anchorRef={containerRef}
+					portalRef={portalRef}
 					testid="thinking-menu" onClose={() => { setOpen(null); return "closed"; }}
 					preferredSide="up"
-					menuClass="flex w-44 flex-col gap-0.5 rounded-xl border bg-card p-2 text-xs shadow-xl"
+					menuClass={editorial
+						? "flex w-44 flex-col gap-0.5 rounded-sm border bg-card p-2 text-xs shadow-sm"
+						: "flex w-44 flex-col gap-0.5 rounded-xl border bg-card p-2 text-xs shadow-xl"}
 				>
 					<ThinkingMenuList
 						levels={catalog ? levels : []}
 						effectiveLevel={effectiveLevel}
 						onPick={(level) => apply(effectiveProvider ?? "", effectiveId ?? "", level as ThinkingLevel)}
+						editorial={editorial}
 						empty={catalog ? (effectiveId ? `${prettyModel(effectiveId)} has no thinking levels.` : "Pick a model first.") : "Loading…"}
 						footer="Levels this model actually supports"
 					/>

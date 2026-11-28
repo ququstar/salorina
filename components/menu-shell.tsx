@@ -127,6 +127,7 @@ export function MenuShell({
 	children,
 	onClose,
 	ownerId,
+	portalRef,
 }: {
 	anchorRef?: RefObject<HTMLElement | null>;
 	anchorTestid?: string;
@@ -143,6 +144,7 @@ export function MenuShell({
 	children: ReactNode;
 	onClose?: (reason: CloseReason) => CloseOutcome | void;
 	ownerId?: string;
+	portalRef?: RefObject<HTMLElement | null>;
 }) {
 	const menuRef = useRef<HTMLDivElement>(null);
 	const [placed, setPlaced] = useState<MenuPlacement | null>(null);
@@ -157,7 +159,7 @@ export function MenuShell({
 	useLayoutEffect(() => { resolvedAnchorRef.current = anchor() as HTMLElement | null; });
 	const originOwner = controller.ownerOf(anchor());
 	const layer = useInteractionLayer({ kind: "popup", enabled: true, rootRef: menuRef, anchorRef: anchorRef ?? resolvedAnchorRef, ownerId: ownerId ?? originOwner?.id, onClose });
-	const portal = controller.getPortalContainer(anchor(), ownerId ?? originOwner?.id);
+	const portal = portalRef?.current ?? controller.getPortalContainer(anchor(), ownerId ?? originOwner?.id);
 
 	// Announce open↔close for lockable surfaces (see MENU_OPEN_EVENT).
 	useEffect(() => {

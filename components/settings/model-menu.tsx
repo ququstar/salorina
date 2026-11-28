@@ -41,6 +41,7 @@ export function ModelMenuList({
 	onPick,
 	footer,
 	vision,
+	editorial = false,
 }: {
 	/** The full catalog — undefined while it loads. */
 	models: ModelCatalogEntry[] | undefined;
@@ -59,6 +60,7 @@ export function ModelMenuList({
 	 *  custom-endpoint model, whose capability the endpoint may not report.
 	 *  Image-capable ones float to the top. */
 	vision?: boolean;
+	editorial?: boolean;
 }) {
 	// Vision slot: built-ins must report image input; custom-endpoint models
 	// stay selectable (the endpoint may not report a modality). Image-capable
@@ -70,6 +72,7 @@ export function ModelMenuList({
 		<>
 			<SearchMenuList
 				items={visionItems}
+				editorial={editorial}
 				itemKey={(m) => `${m.provider}/${m.id}`}
 				searchTerms={(m) => [m.provider, m.id, m.name]}
 				compare={(a, b) => a.id.localeCompare(b.id)}
@@ -110,6 +113,7 @@ export function ThinkingMenuList({
 	onPick,
 	empty,
 	footer,
+	editorial = false,
 }: {
 	levels: string[];
 	effectiveLevel: string | undefined;
@@ -117,6 +121,7 @@ export function ThinkingMenuList({
 	/** Shown instead of the list when there are no levels. */
 	empty?: string;
 	footer?: string;
+	editorial?: boolean;
 }) {
 	return (
 		<>
@@ -129,7 +134,7 @@ export function ThinkingMenuList({
 						type="button"
 						data-testid={`thinking-option-${level}`}
 						onClick={() => onPick(level)}
-						className={`flex items-center justify-between rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted ${
+						className={`flex items-center justify-between ${editorial ? "rounded-sm" : "rounded-lg"} px-2 py-1.5 text-left transition-colors hover:bg-muted ${
 							level === effectiveLevel ? "bg-muted/60 text-card-foreground" : "text-card-foreground"
 						}`}
 					>

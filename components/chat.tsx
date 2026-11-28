@@ -61,6 +61,7 @@ import { FeynmanDock } from "@/components/feynman-dock";
 import { activeTeachBackOf, type ActiveTeachBack } from "@/lib/teach-back-state";
 import { ReviewDock, ReviewSummaryCard } from "@/components/review-dock";
 import { ReviewWorkbench } from "@/components/review/review-workbench";
+import { OrganizeWorkbench } from "@/components/organize/organize-workbench";
 import { activeReviewDeckOf, parseReviewDeckSubmission, type ActiveReviewDeck } from "@/lib/review-deck-state";
 import type { CourseType } from "@/src/core";
 import { ScaleIcon } from "lucide-react";
@@ -608,9 +609,10 @@ export function Chat({
 	const resolvedCourseType: CourseType = courseType ?? (kind === "practice" ? "practice" : "teach");
 	const isFeynmanMode = resolvedCourseType === "feynman";
 	const isReviewMode = resolvedCourseType === "review";
+	const isOrganizeMode = resolvedCourseType === "organize";
 	const reviewMarginMessages = useMemo(
 		() =>
-			isReviewMode
+			isReviewMode || isOrganizeMode
 				? messages
 						.filter((m) => m.role === "user" || m.role === "assistant")
 						.map((m, idx) => ({
@@ -624,7 +626,7 @@ export function Chat({
 						}))
 						.filter((m) => m.text.length > 0)
 				: [],
-		[isReviewMode, messages],
+		[isReviewMode, isOrganizeMode, messages],
 	);
 	const activeTeachBack = useMemo(
 		() => (features.feynmanDock ? activeTeachBackOf(nativeMessages) : null),
@@ -1857,6 +1859,35 @@ export function Chat({
 						}}
 						onSubmitReviewDeck={(formatted) => {
 							void prepareText(formatted);
+						}}
+					/>
+				) : isOrganizeMode ? (
+					<OrganizeWorkbench
+						chatId={chatId}
+						courseId={courseId ?? undefined}
+						sessionTitle={titleText}
+						messages={reviewMarginMessages}
+						busy={busy}
+						compacting={compacting}
+						onSendText={(text) => {
+							void prepareText(text);
+						}}
+						onStop={abortInFlightTurn}
+						dictation={recording}
+						error={error ? { message: error.message, ...humanizeChatError(error.message, locale) } : null}
+						preparationError={preparationError ?? null}
+						retryable={retryable}
+						onRetryFailedTurn={retryFailedTurn}
+						onDismissError={() => {
+							clearError();
+							setPreparationError(undefined);
+						}}
+						stats={{
+							turns,
+							contextTokens,
+							cliContextWindow: cliContextWindowOf(nativeMessages),
+							pricing,
+							onModelChange: recordSelectedModel,
 						}}
 					/>
 				) : (

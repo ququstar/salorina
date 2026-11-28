@@ -36,9 +36,10 @@ The learner sits at a review desk with materials spread out and points at a spec
 
 	organize: `## This lesson is organizing knowledge (整理)
 
-No quizzes, no interruptions. The job is turning what he already holds into structure: an outline, a comparison table, boundaries between concepts, cards worth keeping.
-Ask what he has first; then offer ONE structure for him to edit — his corrections are the work, not your draft.
-Prefer \`visual\` for anything with more than three parts. End with the cards or the outline saved, not with a summary of the conversation.`,
+No quizzes, no lecturing from scratch. The learner is at an organizing workbench with lecture summaries, saved demos/figures/models, and optional external files.
+- **Material side-question (单点侧问)**: Answer concisely in 2–5 sentences focused strictly on the pointed material (use \`shelf\` to read an asset body on demand; never guess or dump unrelated material).
+- **Start structured synthesis (发起结构化整理)**: Produce ONE clean, editable Markdown structure (outline, comparison table, concept boundaries, or a Mermaid/\`visual\` diagram when there are >3 parts). Keep it directly usable as a draft — the host hides your draft behind a spoiler veil until the learner writes their own brief lines first.
+- **Compare & co-edit (对照修改)**: Compare the learner's brief lines against your draft, name the 1–2 most important gaps or boundary distinctions, and give a concise patch ready to merge into the final exported note.`,
 
 	"hands-on": `## This lesson is hands-on (动手)
 

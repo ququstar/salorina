@@ -770,7 +770,7 @@ export function useDictation({ append, destination = "primary", disabled = false
  *   error     the wide button again, label swapped for the failure reason
  *             (full text in the tooltip), cleared on the next click.
  */
-export function DictationBar({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
+export function DictationBar({ dictation, disabled = false, editorial = false }: { dictation: Dictation; disabled?: boolean; editorial?: boolean }) {
 	const { phase, error, levelRef, toggle, active, clearError, blocked } = dictation;
 	const { open: openSettings } = useSettingsDialog();
 	/** The keyless click (zero-keys wave, owner dictation trio): the errored
@@ -902,11 +902,19 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 					disabled={disabled || blocked}
 					aria-label={localUnavailable ? idleLabel : error ? t("dictation.failedAria", { error }) : t("dictation.startAria")}
 					data-testid="dictation-toggle"
-					className={`flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs shadow-lg backdrop-blur transition-colors ${
-						localUnavailable
-							? "cursor-pointer text-muted-foreground/45 hover:border-border/70"
-							: "text-muted-foreground/70 hover:border-border hover:text-muted-foreground"
-					}`}
+					className={
+						editorial
+							? `flex h-7 w-auto items-center justify-center gap-1.5 rounded-sm border border-border/70 bg-card/80 px-2.5 text-xs shadow-sm transition-colors ${
+									localUnavailable
+										? "cursor-pointer text-muted-foreground/45 hover:border-border/70"
+										: "text-muted-foreground/70 hover:border-border hover:text-muted-foreground"
+								}`
+							: `flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs shadow-lg backdrop-blur transition-colors ${
+									localUnavailable
+										? "cursor-pointer text-muted-foreground/45 hover:border-border/70"
+										: "text-muted-foreground/70 hover:border-border hover:text-muted-foreground"
+								}`
+					}
 				>
 					<MicIcon className="size-3.5" />
 					<span className="max-w-full truncate">{idleLabel}</span>
@@ -924,18 +932,18 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 					disabled={phase === "stopping"}
 					aria-label={t("dictation.stop")}
 					data-testid="dictation-toggle"
-					className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-destructive/10 px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
+					className={`flex h-7 shrink-0 items-center gap-1.5 ${editorial ? "rounded-sm" : "rounded-md"} bg-destructive/10 px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20`}
 				>
 					{phase === "stopping" ? <Loader2Icon className="size-3.5 animate-spin" /> : <MicIcon className="size-3.5" />}
 					Stop
 				</button>
 			</Hint>
-			<span className="size-1.5 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden />
+			<span className={`size-1.5 shrink-0 animate-pulse ${editorial ? "rounded-[2px]" : "rounded-full"} bg-destructive`} aria-hidden />
 			<div ref={meterRef} className="flex h-4 min-w-0 flex-1 items-center gap-[2px]" data-testid="dictation-meter">
 				{levels.slice(-cellCount).map((v, i) => (
 					<span
 						key={i}
-						className="min-w-0 flex-1 rounded-full bg-foreground/40"
+						className={`min-w-0 flex-1 ${editorial ? "rounded-[2px]" : "rounded-full"} bg-foreground/40`}
 						style={{ height: `${2 + Math.round(v * 14)}px` }}
 					/>
 				))}

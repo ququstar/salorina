@@ -14,10 +14,12 @@ const MIN_THUMB = 24;
  * the pointer is over the area, then fades. Native wheel/keyboard/touch
  * scrolling are untouched; only the native bar is hidden.
  */
-export function OverlayScrollArea({ scrollRef, areaClassName, className, children, ...props }: HTMLAttributes<HTMLDivElement> & {
+export function OverlayScrollArea({ scrollRef, areaClassName, thumbClassName, className, children, ...props }: HTMLAttributes<HTMLDivElement> & {
 	scrollRef?: RefObject<HTMLDivElement | null>;
 	/** Classes for the positioned area around the scroller (margins). */
 	areaClassName?: string;
+	/** Optional override classes for the overlay scrollbar thumb. */
+	thumbClassName?: string;
 }) {
 	const ownRef = useRef<HTMLDivElement | null>(null);
 	const ref = scrollRef ?? ownRef;
@@ -95,7 +97,7 @@ export function OverlayScrollArea({ scrollRef, areaClassName, className, childre
 				<div aria-hidden="true" data-testid="overlay-scroll-thumb" data-visible={visible}
 					onPointerDown={onThumbDown} onPointerMove={onThumbMove} onPointerUp={onThumbUp} onPointerCancel={onThumbUp}
 					className={cn("absolute right-0.5 z-10 w-1.5 rounded-full bg-border transition-opacity duration-300 hover:bg-muted-foreground",
-						dragging && "bg-muted-foreground", visible ? "opacity-100" : "pointer-events-none opacity-0")}
+						thumbClassName, dragging && "bg-muted-foreground", visible ? "opacity-100" : "pointer-events-none opacity-0")}
 					style={{ top: thumb.top, height: thumb.height }} />
 			)}
 		</div>

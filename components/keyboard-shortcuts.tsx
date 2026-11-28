@@ -152,11 +152,16 @@ export function KeyboardShortcuts() {
 					e.preventDefault();
 					window.dispatchEvent(new CustomEvent(kbdEventForAction(action)));
 					break;
-				default:
+				case "toggle-dictation":
+					e.preventDefault();
 					if (dispatchFocusedPluginShortcut(action, controller)) break;
 					// Core dictation is a background-page service, not a modal
 					// command. A foreground plugin gets its focused claim above.
-					if (action === "toggle-dictation" && !isInteractionScopeEligible(document.body, controller)) break;
+					if (!isInteractionScopeEligible(document.body, controller)) break;
+					window.dispatchEvent(new CustomEvent(kbdEventForAction(action)));
+					break;
+				default:
+					if (dispatchFocusedPluginShortcut(action, controller)) break;
 					window.dispatchEvent(new CustomEvent(kbdEventForAction(action)));
 			}
 		};

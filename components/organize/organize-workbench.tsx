@@ -1,0 +1,539 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeftIcon, XIcon } from "lucide-react";
+import { LayoutGroup } from "motion/react";
+import { BrailleSpinner } from "@/components/braille-spinner";
+import { finishDictation, isDictationActive, type Dictation } from "@/components/dictation";
+import { MaterialStage, type OrganizeMessageEntry } from "@/components/organize/material-stage";
+import { SynthesisStudio } from "@/components/organize/synthesis-studio";
+import { StatsBar } from "@/components/stats-bar";
+import {
+	buildOrganizeMaterials,
+	createInitialOrganizeState,
+	formatOrganizeComparePayload,
+	formatOrganizeSideAskPayload,
+	formatOrganizeStartPayload,
+	startOrganizeSynthesis,
+	unlockTeacherComparison,
+	type OrganizeExternalInput,
+	type OrganizeMaterialItem,
+	type OrganizeSynthesisState,
+} from "@/lib/organize-workbench";
+import { useLocale } from "@/lib/i18n/locale-context";
+import { cn } from "@/lib/utils";
+import type {
+	AssetListItem,
+	ChatListItem,
+	SessionPricing,
+	TurnUsage,
+	cliContextWindowOf,
+} from "@/src/core";
+
+export interface OrganizeWorkbenchError {
+	message: string;
+	headline: string;
+	detail?: string;
+}
+
+export interface OrganizeWorkbenchStatsProps {
+	turns: TurnUsage[];
+	contextTokens: number | null;
+	cliContextWindow: ReturnType<typeof cliContextWindowOf>;
+	pricing?: SessionPricing;
+	onModelChange?: (model: string | undefined) => void;
+}
+
+export interface OrganizeWorkbenchProps {
+	chatId: string;
+	courseId?: string;
+	sessionTitle?: string;
+	messages: readonly OrganizeMessageEntry[];
+	busy: boolean;
+	compacting?: boolean;
+	onSendText: (text: string) => void;
+	onStop?: () => void;
+	dictation?: Dictation;
+	error?: OrganizeWorkbenchError | null;
+	preparationError?: string | null;
+	retryable?: boolean;
+	onRetryFailedTurn?: () => void;
+	onDismissError?: () => void;
+	stats?: OrganizeWorkbenchStatsProps;
+}
+
+/**
+ * Full Organize (整理) Workbench:
+ * 1. Material Stage: lecture summaries (hover preview + click to stage),
+ *    saved demos/figures/models, external file drop (on-demand indexed),
+ *    and a collapsible, motion-morphing master/side dialog box.
+ * 2. Spoiler-Free Learner Draft Gate: physically hides teacher's generated
+ *    draft until the learner writes their own brief synthesis lines first.
+ * 3. Compare, Co-Edit & Export Studio: side-by-side comparison, Markdown
+ *    co-editing, copy, .md download, and one-click save to course shelf.
+ */
+export function OrganizeWorkbench({
+	chatId,
+	courseId,
+	sessionTitle,
+	messages,
+	busy,
+	compacting = false,
+	onSendText,
+	onStop,
+	dictation,
+	error,
+	preparationError,
+	retryable = false,
+	onRetryFailedTurn,
+	onDismissError,
+	stats,
+}: OrganizeWorkbenchProps) {
+	const { locale } = useLocale();
+	const zh = locale !== "en";
+
+	const [assets, setAssets] = useState<AssetListItem[]>([]);
+	const [chats, setChats] = useState<ChatListItem[]>([]);
+	const [externalFiles, setExternalFiles] = useState<OrganizeExternalInput[]>([]);
+	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+	const [focusedMaterialId, setFocusedMaterialId] = useState<string | null>(null);
+	const [sideReplies, setSideReplies] = useState<Map<string, string>>(() => new Map());
+	const [pendingSideAskId, setPendingSideAskId] = useState<string | null>(null);
+	const [savingAsset, setSavingAsset] = useState(false);
+	const [savedAssetOk, setSavedAssetOk] = useState(false);
+	const [stage2Draft, setStage2Draft] = useState("");
+	const [stage3FollowUp, setStage3FollowUp] = useState("");
+
+	const [state, setState] = useState<OrganizeSynthesisState>(() =>
+		createInitialOrganizeState(sessionTitle?.trim() || (zh ? "知识整理稿" : "Structured Note")),
+	);
+
+	const fileInputRef = useRef<HTMLInputElement>(null);
+	const statsPortalRef = useRef<HTMLDivElement>(null);
+	const mountedRef = useRef(true);
+	const switchingStageRef = useRef(false);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+
+	// Load course chats & assets
+	useEffect(() => {
+		let alive = true;
+		const qs = courseId ? `?courseId=${encodeURIComponent(courseId)}` : "";
+		Promise.all([
+			fetch(`/api/assets${qs}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+			fetch("/api/chats", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+		]).then(([assetRes, chatRes]) => {
+			if (!alive) return;
+			if (assetRes && Array.isArray((assetRes as { assets?: unknown }).assets)) {
+				setAssets((assetRes as { assets: AssetListItem[] }).assets);
+			}
+			if (chatRes && Array.isArray((chatRes as { chats?: unknown }).chats)) {
+				setChats((chatRes as { chats: ChatListItem[] }).chats);
+			}
+		});
+		return () => {
+			alive = false;
+		};
+	}, [courseId]);
+
+	const buckets = useMemo(
+		() =>
+			buildOrganizeMaterials({
+				chats,
+				assets,
+				externalFiles,
+				courseId,
+				currentChatId: chatId,
+			}),
+		[chats, assets, externalFiles, courseId, chatId],
+	);
+
+	const allMaterials = useMemo(
+		() => [...buckets.lectures, ...buckets.visuals, ...buckets.notes, ...buckets.external],
+		[buckets],
+	);
+
+	const selectedMaterials = useMemo(
+		() => allMaterials.filter((m) => selectedIds.has(m.id)),
+		[allMaterials, selectedIds],
+	);
+
+	// Route latest assistant reply to pending side-ask card when in selecting stage
+	useEffect(() => {
+		if (!pendingSideAskId) return;
+		const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant" && m.text.trim());
+		if (!lastAssistant) return;
+		setSideReplies((prev) => {
+			const next = new Map(prev);
+			next.set(pendingSideAskId, lastAssistant.text);
+			return next;
+		});
+	}, [messages, pendingSideAskId]);
+
+	// Extract teacher's first synthesis draft after `startedAtIndex` and any later refinement
+	const { teacherDraft, latestRefinement } = useMemo(() => {
+		const postStart = messages
+			.slice(state.startedAtIndex)
+			.filter((m) => m.role === "assistant" && m.text.trim());
+		const first = postStart[0]?.text ?? "";
+		const latest = postStart.at(-1)?.text ?? "";
+		return { teacherDraft: first, latestRefinement: latest };
+	}, [messages, state.startedAtIndex]);
+
+	const toggleSelect = useCallback((id: string) => {
+		setSelectedIds((prev) => {
+			const next = new Set(prev);
+			if (next.has(id)) next.delete(id);
+			else next.add(id);
+			return next;
+		});
+	}, []);
+
+	const clearSelected = useCallback(() => {
+		setSelectedIds(new Set());
+	}, []);
+
+	const ingestExternalFiles = useCallback((files: FileList | File[]) => {
+		for (const file of Array.from(files)) {
+			const id = `org-ext-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+			const now = new Date().toISOString();
+			const reader = new FileReader();
+			if (file.type.startsWith("image/")) {
+				reader.onload = () => {
+					const dataUrl = typeof reader.result === "string" ? reader.result : "";
+					if (!dataUrl) return;
+					setExternalFiles((prev) => [
+						{ id, title: file.name || "image.png", imageDataUrl: dataUrl, mimeType: file.type, updatedAt: now },
+						...prev,
+					]);
+					setSelectedIds((prev) => new Set(prev).add(`ext:${id}`));
+				};
+				reader.readAsDataURL(file);
+			} else {
+				reader.onload = () => {
+					const content = typeof reader.result === "string" ? reader.result : "";
+					setExternalFiles((prev) => [
+						{ id, title: file.name || "note.md", content, mimeType: file.type || "text/plain", updatedAt: now },
+						...prev,
+					]);
+					setSelectedIds((prev) => new Set(prev).add(`ext:${id}`));
+				};
+				reader.readAsText(file);
+			}
+		}
+	}, []);
+
+	const handleStartOrganize = useCallback(
+		(instruction: string) => {
+			setFocusedMaterialId(null);
+			setPendingSideAskId(null);
+			const suggestedTitle =
+				selectedMaterials.length === 1
+					? `${selectedMaterials[0]!.title} · 整理`
+					: sessionTitle?.trim() || (zh ? "知识整理稿" : "Structured Note");
+
+			setState((prev) => startOrganizeSynthesis(prev, messages.length, suggestedTitle));
+
+			const payload = formatOrganizeStartPayload({
+				selectedMaterials,
+				instruction,
+				locale,
+			});
+			onSendText(payload);
+		},
+		[selectedMaterials, sessionTitle, zh, messages.length, locale, onSendText],
+	);
+
+	const handleSendSideAsk = useCallback(
+		(material: OrganizeMaterialItem, question: string) => {
+			setPendingSideAskId(material.id);
+			const payload = formatOrganizeSideAskPayload({
+				material,
+				question,
+				locale,
+			});
+			onSendText(payload);
+		},
+		[locale, onSendText],
+	);
+
+	const handleUnlockWithLearnerDraft = useCallback(
+		(learnerDraft: string, alsoAskDiff: boolean) => {
+			setStage2Draft("");
+			setState((prev) => unlockTeacherComparison(prev, learnerDraft, teacherDraft));
+			if (alsoAskDiff && learnerDraft.trim()) {
+				const payload = formatOrganizeComparePayload({
+					learnerDraft,
+					currentFinalDoc: teacherDraft,
+					locale,
+				});
+				onSendText(payload);
+			}
+		},
+		[teacherDraft, locale, onSendText],
+	);
+
+	const handleBackToSelecting = useCallback(async () => {
+		if (switchingStageRef.current) return;
+		switchingStageRef.current = true;
+		try {
+			if (dictation?.active || isDictationActive()) {
+				const isMain = !dictation?.destinationId || dictation.destinationId === "main";
+				if (isMain) {
+					if (isDictationActive()) await finishDictation();
+					if (dictation?.active) await dictation.finish();
+				} else if (dictation?.active) {
+					await dictation.finishFor(dictation.destinationId);
+				}
+			}
+		} catch {
+			/* canceled during stage navigation */
+		} finally {
+			switchingStageRef.current = false;
+		}
+		if (mountedRef.current) {
+			setState((prev) => ({ ...prev, stage: "selecting" }));
+		}
+	}, [dictation]);
+
+	const handleSendCompareFollowUp = useCallback(
+		(followUp: string) => {
+			const payload = formatOrganizeComparePayload({
+				learnerDraft: state.learnerDraft,
+				currentFinalDoc: state.finalDoc,
+				followUp,
+				locale,
+			});
+			onSendText(payload);
+		},
+		[state.learnerDraft, state.finalDoc, locale, onSendText],
+	);
+
+	const handleSaveToShelf = useCallback(
+		async (markdown: string, title: string) => {
+			setSavingAsset(true);
+			setSavedAssetOk(false);
+			try {
+				const res = await fetch("/api/assets", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						kind: "note",
+						format: "md",
+						title: title.trim() || (zh ? "知识整理稿" : "Structured Note"),
+						content: markdown,
+						courseId: courseId || undefined,
+						sourceChatId: chatId,
+						courseType: "organize",
+						tags: ["organize"],
+					}),
+				});
+				if (res.ok) {
+					setSavedAssetOk(true);
+					setTimeout(() => setSavedAssetOk(false), 2400);
+				}
+			} finally {
+				setSavingAsset(false);
+			}
+		},
+		[chatId, courseId, zh],
+	);
+
+	const steps = [
+		{ key: "selecting" as const, label: zh ? "1 选材统筹" : "1 Stage" },
+		{ key: "learner-draft" as const, label: zh ? "2 先写脉络" : "2 Draft" },
+		{ key: "compare-edit" as const, label: zh ? "3 对照导出" : "3 Compare & Export" },
+	];
+
+	return (
+		<LayoutGroup id="organize-workbench-dialog">
+			<div data-testid="organize-workbench" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+				<input
+					ref={fileInputRef}
+					type="file"
+					multiple
+					accept="image/*,.md,.txt,.tex,.json"
+					className="hidden"
+					onChange={(e) => {
+						if (e.target.files && e.target.files.length > 0) {
+							ingestExternalFiles(e.target.files);
+							e.target.value = "";
+						}
+					}}
+				/>
+
+				{/* Quiet 3-step stage ribbon */}
+				<div className="flex shrink-0 items-center justify-between border-b border-border bg-card/30 px-5 py-2">
+					<div className="flex items-center gap-3">
+						{state.stage !== "selecting" && (
+							<button
+								type="button"
+								data-testid="organize-back-selecting-btn"
+								onClick={() => void handleBackToSelecting()}
+								className="flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-border/70 bg-background px-2 py-0.5 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							>
+								<ArrowLeftIcon className="size-3" />
+								{zh ? "选材" : "Materials"}
+							</button>
+						)}
+						{steps.map((s) => {
+							const active = state.stage === s.key;
+							return (
+								<span
+									key={s.key}
+									data-stage-pill={s.key}
+									data-active={active ? "true" : "false"}
+									className={cn(
+										"font-ui text-xs transition-colors",
+										active ? "font-medium text-primary" : "text-muted-foreground/70",
+									)}
+								>
+									{s.label}
+								</span>
+							);
+						})}
+					</div>
+					<span className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+						{compacting ? (
+							<>
+								<BrailleSpinner label={zh ? "正在压缩上下文…" : "Compacting context…"} />
+								<span>{zh ? "压缩上下文…" : "Compacting…"}</span>
+							</>
+						) : busy ? (
+							zh ? "老师整理中…" : "Synthesizing…"
+						) : zh ? (
+							`已选 ${selectedMaterials.length} 份素材`
+						) : (
+							`${selectedMaterials.length} staged`
+						)}
+					</span>
+				</div>
+
+				{/* Inline dismissible / retryable error banner (max 2 buttons) */}
+				{(error || preparationError) && (
+					<div
+						role="alert"
+						data-testid="organize-error-banner"
+						className="mx-4 mt-2 flex shrink-0 items-start justify-between gap-3 rounded-sm border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-foreground"
+					>
+						<div className="min-w-0 flex-1">
+							<p className="font-ui font-medium text-destructive">
+								{error?.headline ?? preparationError}
+							</p>
+							{error && preparationError && (
+								<p className="mt-0.5 font-ui text-muted-foreground">{preparationError}</p>
+							)}
+							{error?.detail && (
+								<details className="mt-1 text-muted-foreground">
+									<summary className="cursor-pointer select-none hover:text-foreground">
+										{zh ? "错误详情" : "Error details"}
+									</summary>
+									<pre className="mt-1 whitespace-pre-wrap break-all font-mono text-[11px]">
+										{error.detail}
+									</pre>
+								</details>
+							)}
+						</div>
+						<div className="flex shrink-0 items-center gap-1.5">
+							{retryable && onRetryFailedTurn && (
+								<button
+									type="button"
+									data-testid="retry-failed-turn"
+									onClick={onRetryFailedTurn}
+									className="cursor-pointer rounded-sm border border-border bg-background px-2 py-1 font-ui text-[11px] font-medium text-foreground transition-colors hover:bg-accent"
+								>
+									{zh ? "重试" : "Retry"}
+								</button>
+							)}
+							{onDismissError && (
+								<button
+									type="button"
+									data-testid="organize-dismiss-error"
+									onClick={onDismissError}
+									aria-label={zh ? "关闭错误提示" : "Dismiss error"}
+									className="cursor-pointer rounded-sm px-1.5 py-1 font-ui text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+								>
+									<XIcon className="size-3.5" />
+								</button>
+							)}
+						</div>
+					</div>
+				)}
+
+				<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+					{state.stage === "selecting" ? (
+						<MaterialStage
+							buckets={buckets}
+							selectedIds={selectedIds}
+							focusedMaterialId={focusedMaterialId}
+							busy={busy}
+							compacting={compacting}
+							sideReplies={sideReplies}
+							dictation={dictation}
+							onToggleSelect={toggleSelect}
+							onClearSelected={clearSelected}
+							onFocusMaterial={setFocusedMaterialId}
+							onStartOrganize={handleStartOrganize}
+							onSendSideAsk={handleSendSideAsk}
+							onStop={onStop}
+							onDropExternalFiles={ingestExternalFiles}
+							onPickExternalFiles={() => fileInputRef.current?.click()}
+						/>
+					) : (
+						<SynthesisStudio
+							state={state}
+							selectedMaterials={selectedMaterials}
+							teacherDraft={teacherDraft}
+							latestRefinement={latestRefinement}
+							busy={busy}
+							compacting={compacting}
+							savingAsset={savingAsset}
+							savedAssetOk={savedAssetOk}
+							dictation={dictation}
+							draftValue={stage2Draft}
+							onDraftValueChange={setStage2Draft}
+							followUpValue={stage3FollowUp}
+							onFollowUpValueChange={setStage3FollowUp}
+							onStop={onStop}
+							onBackToSelecting={() => void handleBackToSelecting()}
+							onUnlockWithLearnerDraft={handleUnlockWithLearnerDraft}
+							onUpdateFinalDoc={(finalDoc) =>
+								setState((prev) => ({ ...prev, finalDoc }))
+							}
+							onUpdateExportTitle={(exportTitle) =>
+								setState((prev) => ({ ...prev, exportTitle }))
+							}
+							onSendCompareFollowUp={handleSendCompareFollowUp}
+							onSaveToShelf={handleSaveToShelf}
+						/>
+					)}
+				</div>
+
+				{/* Compact editorial StatsBar & ModelControl footer (2–4px radius, matte shadow-sm) */}
+				{stats && (
+					<div
+						data-testid="organize-stats-wrap"
+						className="shrink-0 border-t border-border/70 bg-card/30 px-4 py-1.5"
+					>
+						<StatsBar
+							turns={stats.turns}
+							contextTokens={stats.contextTokens}
+							cliContextWindow={stats.cliContextWindow}
+							pricing={stats.pricing}
+							chatId={chatId}
+							onModelChange={stats.onModelChange}
+							editorial
+							portalRef={statsPortalRef}
+						/>
+						<div ref={statsPortalRef} />
+					</div>
+				)}
+			</div>
+		</LayoutGroup>
+	);
+}
