@@ -106,9 +106,63 @@ export function OrganizeWorkbench({
 	const [stage2Draft, setStage2Draft] = useState("");
 	const [stage3FollowUp, setStage3FollowUp] = useState("");
 
-	const [state, setState] = useState<OrganizeSynthesisState>(() =>
-		createInitialOrganizeState(sessionTitle?.trim() || (zh ? "知识整理稿" : "Structured Note")),
-	);
+	// The stage must survive a remount: a failed turn (503 models_not_configured),
+	// a reconnect, or a page reload used to drop the learner back to "selecting"
+	// even though handleStartOrganize had already moved on. sessionStorage keeps the
+	// stage per chat, so the spoiler curtain is never silently reopened.
+	const stageStorageKey = `lh.organize.stage.${chatId}`;
+	const [state, setState] = useState<OrganizeSynthesisState>(() => {
+		const initial = createInitialOrganizeState(sessionTitle?.trim() || (zh ? "知识整理稿" : "Structured Note"));
+		try {
+			const raw = window.sessionStorage.getItem(stageStorageKey);
+			if (raw) {
+				const saved = JSON.parse(raw) as Partial<OrganizeSynthesisState>;
+				if (saved && (saved.stage === "selecting" || saved.stage === "learner-draft" || saved.stage === "compare-edit")) {
+					return { ...initial, ...saved } as OrganizeSynthesisState;
+				}
+			}
+		} catch {
+			// unreadable memory: fall back to a fresh session, never to a blank screen
+		}
+		return initial;
+	});
+	useEffect(() => {
+		try {
+			window.sessionStorage.setItem(stageStorageKey, JSON.stringify(state));
+		} catch {
+			// persistence is a nicety; the in-memory stage still drives the UI
+		}
+	}, [stageStorageKey, state]);
+
+	/**
+	 * Demo mode (owner ask 2026-11-28): "演示/试验田不需要真版本的强弹窗提示".
+	 * With no API key configured the turn gate refuses with 503 and blocks the whole
+	 * flow, which makes the last two organize stages impossible to inspect. In demo
+	 * mode 发起整理 does NOT call the model: the stage machine still advances and a
+	 * clearly-labelled placeholder teacher draft stands in, so the UI can be walked.
+	 */
+	const [demoMode, setDemoMode] = useState(false);
+	useEffect(() => {
+		try {
+			setDemoMode(window.localStorage.getItem("lh.organize.demo") === "1");
+		} catch {
+			// no storage: stay in the real path
+		}
+	}, []);
+	const toggleDemoMode = useCallback(() => {
+		setDemoMode((on) => {
+			const next = !on;
+			try {
+				window.localStorage.setItem("lh.organize.demo", next ? "1" : "0");
+			} catch {
+				// persistence is a nicety
+			}
+			return next;
+		});
+	}, []);
+	const DEMO_TEACHER_DRAFT = zh
+		? "# 演示用整理稿（未接入模型）\n\n- 这一屏是老师稿的位置；演示模式下用占位文本代替真实生成。\n- 关掉「演示」后，这里才会出现模型真正整理出的稿。\n- 对照与导出流程仍可完整走一遍。"
+		: "# Demo teacher draft (no model call)\n\n- This is where the teacher draft appears; in demo mode it is placeholder text.\n- Turn demo mode off to see a real model-written draft.\n- The compare and export flow still works end to end.";
 
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const statsPortalRef = useRef<HTMLDivElement>(null);
@@ -194,8 +248,9 @@ export function OrganizeWorkbench({
 			.filter((m) => m.role === "assistant" && m.text.trim());
 		const first = postStart[0]?.text ?? "";
 		const latest = postStart.at(-1)?.text ?? "";
-		return { teacherDraft: first, latestRefinement: latest };
-	}, [messages, state.startedAtIndex]);
+		const demo = demoMode && !first ? DEMO_TEACHER_DRAFT : "";
+		return { teacherDraft: first || demo, latestRefinement: latest || demo };
+	}, [messages, state.startedAtIndex, demoMode, DEMO_TEACHER_DRAFT]);
 
 	const toggleSelect = useCallback((id: string) => {
 		setSelectedIds((prev) => {
@@ -256,7 +311,7 @@ export function OrganizeWorkbench({
 				instruction,
 				locale,
 			});
-			onSendText(payload);
+			if (!demoMode) onSendText(payload);
 		},
 		[selectedMaterials, sessionTitle, zh, messages.length, locale, onSendText],
 	);
