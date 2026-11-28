@@ -142,6 +142,13 @@ export function OrganizeWorkbench({
 	 * clearly-labelled placeholder teacher draft stands in, so the UI can be walked.
 	 */
 	const lastInstructionRef = useRef("");
+	/** True when the learner paused a turn: the partial teacher draft persists (the abort
+	 *  route keeps it), so the comparison must be labelled as possibly incomplete rather
+	 *  than silently treated as finished. */
+	const [stoppedMidTurn, setStoppedMidTurn] = useState(false);
+	useEffect(() => {
+		if (busy) setStoppedMidTurn(false);
+	}, [busy]);
 	const [demoMode, setDemoMode] = useState(false);
 	useEffect(() => {
 		try {
@@ -473,8 +480,15 @@ export function OrganizeWorkbench({
 								type="button"
 								data-testid="organize-stop-btn"
 								aria-label={zh ? "停止生成" : "Stop generating"}
-								title={zh ? "停止这一轮生成" : "Stop this turn"}
-								onClick={onStop}
+								title={
+									zh
+										? "暂停这一轮：老师已写出的内容会保留，可继续追问或让它重写"
+										: "Pause this turn: what the teacher already wrote stays; you can keep asking or ask it to rewrite"
+								}
+								onClick={() => {
+									setStoppedMidTurn(true);
+									onStop?.();
+								}}
 								className="flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-destructive/50 bg-destructive/10 px-2 py-0.5 font-ui text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
 							>
 								<SquareIcon className="size-3" fill="currentColor" />
@@ -628,6 +642,7 @@ export function OrganizeWorkbench({
 							onBackToSelecting={() => void handleBackToSelecting()}
 							onUnlockWithLearnerDraft={handleUnlockWithLearnerDraft}
 							onRetryTeacherDraft={handleRetryTeacherDraft}
+							teacherDraftInterrupted={stoppedMidTurn}
 							onUpdateFinalDoc={(finalDoc) =>
 								setState((prev) => ({ ...prev, finalDoc }))
 							}

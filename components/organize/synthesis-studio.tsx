@@ -62,6 +62,8 @@ export interface SynthesisStudioProps {
 	onUnlockWithLearnerDraft: (learnerDraft: string, alsoAskDiff: boolean) => void;
 	/** Re-ask the teacher for a draft after a failed turn (stage 2 only). */
 	onRetryTeacherDraft?: () => void;
+	/** The running turn was PAUSED by the learner: the draft on screen may be partial. */
+	teacherDraftInterrupted?: boolean;
 	onUpdateFinalDoc: (doc: string) => void;
 	onUpdateExportTitle: (title: string) => void;
 	onSendCompareFollowUp: (followUp: string) => void;
@@ -92,6 +94,7 @@ export function SynthesisStudio({
 	onStop,
 	onUnlockWithLearnerDraft,
 	onRetryTeacherDraft,
+	teacherDraftInterrupted,
 	onUpdateFinalDoc,
 	onUpdateExportTitle,
 	onSendCompareFollowUp,
@@ -307,8 +310,8 @@ const followUpInputRef = useRef(followUpInput);
 					<p className="font-ui text-[11px] text-muted-foreground/70">
 						{busy
 							? zh
-								? "这一版的材料已经交给老师，正在写。要换材料就先停止这轮，再回「选材」重开一版。"
-								: "This draft's materials are already with the teacher. Stop the turn to re-stage and start a new draft."
+								? "老师正在写这一版，材料此刻不能换。想暂停就点阶段条上的「停止」——已写出的会留下，之后可以继续追问或让它重写。"
+								: "The teacher is writing this draft, so materials are locked. Pause with the ribbon's Stop — what it wrote stays, and you can keep asking or ask for a rewrite."
 							: teacherReady
 								? zh
 									? "材料在这一版就冻结了：改动要先回「选材」重开一版，老师会重新写。"
@@ -317,6 +320,14 @@ const followUpInputRef = useRef(followUpInput);
 									? "这版没回来。可以「让老师重写一次」；要换材料，先回「选材」重开一版。"
 									: "This draft never arrived. Ask again, or go back to re-stage and start over."}
 					</p>
+
+					{teacherDraftInterrupted && teacherReady ? (
+						<p data-testid="organize-interrupted-note" className="rounded-[3px] border border-border/70 bg-background px-2 py-1 font-ui text-[11px] text-muted-foreground">
+							{zh
+								? "这一轮被你暂停过，老师稿可能没写完。可以直接对照，也可以让它接着写或重写一遍。"
+								: "This turn was paused, so the draft may be unfinished. Compare as-is, or let it continue/rewrite."}
+						</p>
+					) : null}
 
 					{state.voidedDraft ? (
 						<p data-testid="organize-voided-note" className="rounded-[3px] border border-border/70 bg-background px-2 py-1 font-ui text-[11px] text-muted-foreground">
