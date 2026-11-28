@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { ToolContentResponse } from "@/components/ai-elements/message";
+import { MaterialViewer, type MaterialViewTarget } from "@/components/material-viewer";
 import {
 	finishDictation,
 	isDictationActive,
@@ -59,6 +60,8 @@ export interface SynthesisStudioProps {
 	onStop?: () => void;
 	onBackToSelecting?: () => void;
 	onUnlockWithLearnerDraft: (learnerDraft: string, alsoAskDiff: boolean) => void;
+	/** Re-ask the teacher for a draft after a failed turn (stage 2 only). */
+	onRetryTeacherDraft?: () => void;
 	onUpdateFinalDoc: (doc: string) => void;
 	onUpdateExportTitle: (title: string) => void;
 	onSendCompareFollowUp: (followUp: string) => void;
@@ -88,6 +91,7 @@ export function SynthesisStudio({
 	onFollowUpValueChange,
 	onStop,
 	onUnlockWithLearnerDraft,
+	onRetryTeacherDraft,
 	onUpdateFinalDoc,
 	onUpdateExportTitle,
 	onSendCompareFollowUp,
@@ -108,7 +112,7 @@ export function SynthesisStudio({
 
 	const draftInputRef = useRef(draftInput);
 	draftInputRef.current = draftInput;
-	const followUpInputRef = useRef(followUpInput);
+const followUpInputRef = useRef(followUpInput);
 	followUpInputRef.current = followUpInput;
 	const mountedRef = useRef(true);
 	const submittingUnlockRef = useRef(false);
@@ -129,6 +133,36 @@ export function SynthesisStudio({
 		if (draftValue === undefined) setLocalDraftInput(next);
 		onDraftValueChange?.(next);
 	}, [draftValue, onDraftValueChange]);
+
+	const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+	/** Owner ask 2026-11-28: the draft can cite staged material inline. The token is
+	 *  plain text (〔材料：标题｜refId〕) so cutting, moving and reorganising it works
+	 *  exactly like any other文字; the strip above the box just mirrors what is cited. */
+	const insertReference = useCallback((token: string) => {
+		const el = textareaRef.current;
+		const current = draftInputRef.current;
+		const at = el && typeof el.selectionStart === "number" ? el.selectionStart : current.length;
+		const end = el && typeof el.selectionEnd === "number" ? el.selectionEnd : at;
+		const next = current.slice(0, at) + token + current.slice(end);
+		updateDraftInput(next);
+		requestAnimationFrame(() => {
+			const node = textareaRef.current;
+			if (!node) return;
+			const caret = at + token.length;
+			node.focus();
+			try {
+				node.setSelectionRange(caret, caret);
+			} catch {
+				// linkedom/no-selection environments: caret restore is cosmetic
+			}
+		});
+	}, [updateDraftInput]);
+	const citeChips = Array.from(draftInput.matchAll(/〔材料：([^｜〕]+)｜([^〕]+)〕/g)).map((m) => ({
+		title: m[1]!,
+		refId: m[2]!,
+		token: m[0]!,
+	}));
+
 
 	const updateFollowUpInput = useCallback((next: string) => {
 		followUpInputRef.current = next;
@@ -151,6 +185,11 @@ export function SynthesisStudio({
 	// Claim the single active primary dictation target for whichever stage is visible
 	useDictationTarget(appendDraftDictation, masked);
 	useDictationTarget(appendFollowUpDictation, !masked);
+
+	/** Owner rule 2026-11-28: the compare stage must not open on an empty teacher
+	 *  slot — unlocking with the model still writing (or failed) drops the learner
+	 *  into a blank comparison. */
+	const teacherReady = Boolean(teacherDraft.trim());
 
 	const submitUnlock = async (alsoAskDiff: boolean, allowEmpty = false) => {
 		if (submittingUnlockRef.current || compacting) return;
@@ -238,9 +277,9 @@ export function SynthesisStudio({
 				initial={reducedMotion ? false : { opacity: 0, y: 6 }}
 				animate={{ opacity: 1, y: 0 }}
 				transition={MICRO_TRANSITION}
-				className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8"
+				className="flex min-h-0 flex-1 gap-3 px-5 py-5"
 			>
-				<div className="flex w-full max-w-2xl flex-col gap-4 rounded-sm border border-border bg-card p-6 shadow-sm">
+				<div className="flex min-h-0 w-full flex-1 flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-sm">
 					<div className="flex items-start gap-2.5">
 						<span className="flex size-7 shrink-0 items-center justify-center rounded-sm border border-primary/40 bg-primary/10 text-primary">
 							<LockIcon className="size-3.5" />
@@ -259,11 +298,33 @@ export function SynthesisStudio({
 											? "老师草稿已就绪（已锁在幕后）。提交你的几句要点后立即解锁对照。"
 											: "Teacher draft is ready behind the veil. Submit your notes to unlock comparison."
 										: zh
-											? "先基于选中的素材写下 2–5 句自己的核心脉络，提交后进入对照修改。"
-											: "Write 2–5 lines of your own synthesis from the staged materials to unlock comparison."}
+											? "老师稿还没回来（还在排队或那次生成失败了）。先把你的脉络写上；稿到位后下方的「解锁对照」才会亮。"
+											: "The teacher draft has not arrived yet (queued or the turn failed). Write your own notes meanwhile; Unlock & Compare lights up once it lands."}
 							</p>
 						</div>
 					</div>
+
+					<p className="font-ui text-[11px] text-muted-foreground/70">
+						{busy
+							? zh
+								? "这一版的材料已经交给老师，正在写。要换材料就先停止这轮，再回「选材」重开一版。"
+								: "This draft's materials are already with the teacher. Stop the turn to re-stage and start a new draft."
+							: teacherReady
+								? zh
+									? "材料在这一版就冻结了：改动要先回「选材」重开一版，老师会重新写。"
+									: "Materials are frozen for this draft: go back to re-stage and the teacher writes a fresh one."
+								: zh
+									? "这版没回来。可以「让老师重写一次」；要换材料，先回「选材」重开一版。"
+									: "This draft never arrived. Ask again, or go back to re-stage and start over."}
+					</p>
+
+					{state.voidedDraft ? (
+						<p data-testid="organize-voided-note" className="rounded-[3px] border border-border/70 bg-background px-2 py-1 font-ui text-[11px] text-muted-foreground">
+							{zh
+								? "上一版已作废（材料换过），这一版按新的材料重来——老师会重写一遍。"
+								: "The previous draft is void (materials changed). This version starts over and the teacher writes again."}
+						</p>
+					) : null}
 
 					{selectedMaterials.length > 0 && (
 						<div className="flex flex-wrap gap-1.5 border-y border-border/60 py-2.5">
@@ -278,46 +339,80 @@ export function SynthesisStudio({
 						</div>
 					)}
 
-					<textarea
-						data-testid="organize-learner-draft-input"
-						value={draftInput}
-						onChange={(e) => updateDraftInput(e.target.value)}
-						onKeyDown={(e) => {
-							if (e.nativeEvent.isComposing) return;
-							if (
-								primaryDictation &&
-								actionForBinding(eventBinding(e.nativeEvent)) === "toggle-dictation"
-							) {
-								e.preventDefault();
-								e.stopPropagation();
-								if (primaryDictation.blocked || compacting) return;
-								primaryDictation.toggle();
-								return;
+					<div className="flex min-h-0 flex-1 gap-3">
+						<div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+							{citeChips.length > 0 && (
+								<div data-testid="organize-cite-strip" className="flex flex-wrap items-center gap-1">
+									<span className="font-ui text-[10px] uppercase tracking-wider text-muted-foreground/70">
+										{zh ? "本稿引用" : "Cited"}
+									</span>
+									{citeChips.map((cite, i) => (
+										<span
+											key={`${cite.refId}-${i}`}
+											className="inline-flex items-center gap-1 rounded-[3px] border border-border/70 bg-background px-1.5 py-0.5 font-ui text-[10px] text-muted-foreground"
+										>
+											{cite.title}
+											<button
+												type="button"
+												aria-label={zh ? "移除引用" : "Remove citation"}
+												onClick={() => updateDraftInput(draftInputRef.current.replace(cite.token, ""))}
+												className="cursor-pointer text-muted-foreground/60 hover:text-destructive"
+											>
+												×
+											</button>
+										</span>
+									))}
+								</div>
+							)}
+							<textarea
+							data-testid="organize-learner-draft-input"
+							value={draftInput}
+							onChange={(e) => updateDraftInput(e.target.value)}
+							onKeyDown={(e) => {
+								if (e.nativeEvent.isComposing) return;
+								if (
+									primaryDictation &&
+									actionForBinding(eventBinding(e.nativeEvent)) === "toggle-dictation"
+								) {
+									e.preventDefault();
+									e.stopPropagation();
+									if (primaryDictation.blocked || compacting) return;
+									primaryDictation.toggle();
+									return;
+								}
+								if (
+									e.key === "Escape" &&
+									(primaryDictation?.active || isDictationActive())
+								) {
+									controller?.claimEscape(e);
+									e.preventDefault();
+									e.stopPropagation();
+									primaryDictation?.cancel();
+									return;
+								}
+								if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+									e.preventDefault();
+									void submitUnlock(!busy && !compacting);
+								}
+							}}
+								ref={textareaRef}
+							rows={5}
+							autoFocus
+							placeholder={
+								zh
+									? "例如：\n1. 这几讲的核心主线是……\n2. 最容易混的两个概念分界在于……\n3. 那个交互演示帮我记住的关键直觉是……"
+									: "e.g.\n1. Main thread across these lessons…\n2. Key boundary between the two concepts…\n3. Core intuition from the saved demo…"
 							}
-							if (
-								e.key === "Escape" &&
-								(primaryDictation?.active || isDictationActive())
-							) {
-								controller?.claimEscape(e);
+							onDrop={(e) => {
+								const token = e.dataTransfer.getData("text/plain");
+								if (!token.includes("〔材料：")) return;
 								e.preventDefault();
-								e.stopPropagation();
-								primaryDictation?.cancel();
-								return;
-							}
-							if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-								e.preventDefault();
-								void submitUnlock(!busy && !compacting);
-							}
-						}}
-						rows={5}
-						autoFocus
-						placeholder={
-							zh
-								? "例如：\n1. 这几讲的核心主线是……\n2. 最容易混的两个概念分界在于……\n3. 那个交互演示帮我记住的关键直觉是……"
-								: "e.g.\n1. Main thread across these lessons…\n2. Key boundary between the two concepts…\n3. Core intuition from the saved demo…"
-						}
-						className="field-sizing-content lh-input max-h-72 min-h-[120px] w-full resize-y rounded-sm border border-border bg-background p-3 text-foreground outline-none focus:border-primary/70"
+								insertReference(token);
+							}}
+							className="lh-input min-h-[38vh] w-full flex-1 resize-none rounded-lg border border-border bg-background p-4 text-foreground outline-none focus:border-primary/70"
 					/>
+						</div>
+					</div>
 
 					{/* Strictly <= 3 visible <button> elements across entire spoiler gate */}
 					<div className="flex flex-wrap items-center justify-between gap-2">
@@ -336,13 +431,19 @@ export function SynthesisStudio({
 								<>
 									<button
 										type="button"
-										data-testid="organize-skip-veil-btn"
-										disabled={compacting}
-										onClick={() => void submitUnlock(false, true)}
+										data-testid={teacherReady ? "organize-skip-veil-btn" : "organize-retry-teacher-btn"}
+										disabled={compacting || (teacherReady && !teacherReady)}
+										onClick={teacherReady ? () => void submitUnlock(false, true) : () => onRetryTeacherDraft?.()}
 										className="cursor-pointer rounded-sm px-2 py-1 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
 									>
 										<EyeOffIcon className="mr-1 inline size-3" />
-										{zh ? "先直接看老师草稿" : "Skip & reveal draft"}
+										{teacherReady
+											? zh
+												? "先直接看老师草稿"
+												: "Skip & reveal draft"
+											: zh
+												? "让老师重写一次"
+												: "Ask the teacher again"}
 									</button>
 									<button
 										type="button"
@@ -359,7 +460,7 @@ export function SynthesisStudio({
 									<button
 										type="button"
 										data-testid="organize-unlock-btn"
-										disabled={compacting}
+										disabled={compacting || !teacherReady}
 										onClick={() => void submitUnlock(false)}
 										className="flex cursor-pointer items-center gap-1.5 rounded-sm border border-border bg-background px-3 py-1.5 font-ui text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
 									>
@@ -369,7 +470,7 @@ export function SynthesisStudio({
 									<button
 										type="button"
 										data-testid="organize-unlock-diff-btn"
-										disabled={busy || compacting}
+										disabled={busy || compacting || !teacherReady}
 										onClick={() => void submitUnlock(true)}
 										className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-primary px-3.5 py-1.5 font-ui text-xs font-medium text-primary-foreground transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
 									>
@@ -381,6 +482,40 @@ export function SynthesisStudio({
 						</div>
 					</div>
 				</div>
+
+					<aside
+						data-testid="organize-reference-rail"
+						className="hidden w-52 shrink-0 flex-col gap-1 overflow-y-auto rounded-lg border border-border/70 bg-background p-2 lg:flex"
+					>
+						<span className="px-1 pb-1 font-ui text-[10px] uppercase tracking-wider text-muted-foreground/70">
+							{zh ? "材料指针（点或拖进正文）" : "Materials (click or drag in)"}
+						</span>
+						{selectedMaterials.length === 0 ? (
+							<span className="px-1 font-ui text-[10px] text-muted-foreground/60">
+								{zh ? "回「选材」挑几张" : "Stage some materials first"}
+							</span>
+						) : (
+							selectedMaterials.map((material) => {
+								const token = `〔材料：${material.title}｜${material.refId}〕`;
+								return (
+									<button
+										key={material.id}
+										type="button"
+										data-testid={`organize-reference-${material.id}`}
+										draggable
+										onDragStart={(e) => {
+											e.dataTransfer.setData("text/plain", token);
+											e.dataTransfer.effectAllowed = "copy";
+										}}
+										onClick={() => insertReference(token)}
+										className="cursor-grab truncate rounded-[3px] border border-border/60 bg-card px-1.5 py-1 text-left font-ui text-[11px] text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+									>
+										{material.title}
+									</button>
+								);
+							})
+						)}
+					</aside>
 			</motion.div>
 		);
 	}

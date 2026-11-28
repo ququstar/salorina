@@ -7,6 +7,7 @@
  */
 
 import type { AssetListItem, ChatListItem } from "@/src/core";
+import { UNATTRIBUTED_PREFIX } from "@/lib/session-label";
 
 export type ReviewRailCategory = "notes" | "lessons" | "visuals" | "external";
 
@@ -125,6 +126,11 @@ export function buildReviewMaterialTree(input: {
 	const courseId = input.courseId?.trim() || null;
 
 	// 1. Assets → split into notes (brief / note / card / etc.) vs visuals (demo / figure / image)
+	// COURSE SCOPE (owner decision 2026-11-28): "本课的前置材料" must really mean
+	// this course. Assets that carry no courseId are NOT inherited, and with no
+	// courseId at all the section stays empty instead of degrading into the whole
+	// library (`/api/chats` returns every session on the machine, and the dev DB
+	// alone has 172 of them).
 	const filteredAssets = [...input.assets]
 		.filter((a) => !courseId || !a.courseId || a.courseId === courseId)
 		.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
@@ -150,20 +156,28 @@ export function buildReviewMaterialTree(input: {
 
 	// 2. Prior lessons in the same course (excluding current review session)
 	const filteredChats = [...input.chats]
-		.filter((c) => c.id !== input.currentChatId && (!courseId || c.courseId === courseId))
+		.filter((c) => c.id !== input.currentChatId)
 		.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
 		.slice(0, 24);
 
 	for (const chat of filteredChats) {
 		const typeKey = chat.courseType ?? (chat.kind === "practice" ? "practice" : "teach");
+		// Owner decision 2026-11-28 (option 3): loose but labelled. A session with no
+		// course membership (or one from another course) still appears — cross-subject
+		// brainstorming is a legitimate skill — but it can never pass for this course's
+		// own lecture.
+		const unowned = !chat.courseId || chat.courseId !== courseId;
+		const leafTitle = unowned
+			? `${UNATTRIBUTED_PREFIX}${chat.title || "Untitled lesson"}`
+			: chat.title || "Untitled lesson";
 		pushLeaf({
 			id: `chat:${chat.id}`,
 			category: "lessons",
-			groupKey: `lessons:${typeKey}`,
-			groupLabel: typeKey,
-			title: chat.title || "Untitled lesson",
+			groupKey: `lessons:${unowned ? "unfiled" : typeKey}`,
+			groupLabel: unowned ? "未归类" : typeKey,
+			title: leafTitle,
 			subtitle: `${chat.messageCount} msgs · ${shortDate(chat.updatedAt)}`,
-			preview: `${chat.title} · ${typeKey} (${shortDate(chat.updatedAt)})`,
+			preview: `${leafTitle} · ${typeKey} (${shortDate(chat.updatedAt)})`,
 			sourceKind: "chat",
 			refId: chat.id,
 			updatedAt: chat.updatedAt,
@@ -202,6 +216,56 @@ export function buildReviewMaterialTree(input: {
 		visuals: finalize("visuals"),
 		external: finalize("external"),
 	};
+}
+
+export interface ReviewWorkbenchError {
+	message: string;
+	headline: string;
+	detail?: string;
+}
+
+export interface WaterfallPreviewClampInput {
+	rowTop: number;
+	panelTop: number;
+	panelHeight: number;
+	previewHeight?: number;
+	viewportHeight?: number;
+	margin?: number;
+}
+
+/**
+ * Clamp the vertical offset of a waterfall hover preview card against both the
+ * waterfall panel bounds and the bottom edge of the viewport.
+ */
+export function clampWaterfallPreviewTop(input: WaterfallPreviewClampInput): number {
+	const previewHeight = input.previewHeight ?? 240;
+	const margin = input.margin ?? 12;
+	const raw = input.rowTop - input.panelTop;
+	const panelMaxTop = Math.max(0, input.panelHeight - previewHeight);
+	const viewportMaxTop =
+		typeof input.viewportHeight === "number"
+			? Math.max(0, input.viewportHeight - margin - previewHeight - input.panelTop)
+			: panelMaxTop;
+	const maxTop = Math.min(panelMaxTop, viewportMaxTop);
+	return Math.round(Math.min(Math.max(0, raw), maxTop));
+}
+
+/**
+ * Precedence for the TutorMargin primary action button / Enter submit across
+ * idle, busy, active-dictation, and stop states (matches Composer & Organize).
+ */
+export function enterReviewMarginAction(state: {
+	busy: boolean;
+	hasDraft: boolean;
+	dictationActive: boolean;
+	hasStop: boolean;
+}): "stop" | "send" | "none" {
+	const canSend = state.hasDraft || state.dictationActive;
+	if (state.busy) {
+		if (canSend) return "send";
+		return state.hasStop ? "stop" : "none";
+	}
+	return canSend ? "send" : "none";
 }
 
 export interface WaterfallPlacementInput {

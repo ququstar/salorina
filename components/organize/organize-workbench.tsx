@@ -1,7 +1,9 @@
 "use client";
 
+import { SESSION_MEMBERSHIP_EVENT } from "@/lib/session-label";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, SquareIcon, XIcon } from "lucide-react";
 import { LayoutGroup } from "motion/react";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { finishDictation, isDictationActive, type Dictation } from "@/components/dictation";
@@ -104,9 +106,64 @@ export function OrganizeWorkbench({
 	const [stage2Draft, setStage2Draft] = useState("");
 	const [stage3FollowUp, setStage3FollowUp] = useState("");
 
-	const [state, setState] = useState<OrganizeSynthesisState>(() =>
-		createInitialOrganizeState(sessionTitle?.trim() || (zh ? "知识整理稿" : "Structured Note")),
-	);
+	// The stage must survive a remount: a failed turn (503 models_not_configured),
+	// a reconnect, or a page reload used to drop the learner back to "selecting"
+	// even though handleStartOrganize had already moved on. sessionStorage keeps the
+	// stage per chat, so the spoiler curtain is never silently reopened.
+	const stageStorageKey = `lh.organize.stage.${chatId}`;
+	const [state, setState] = useState<OrganizeSynthesisState>(() => {
+		const initial = createInitialOrganizeState(sessionTitle?.trim() || (zh ? "知识整理稿" : "Structured Note"));
+		try {
+			const raw = window.sessionStorage.getItem(stageStorageKey);
+			if (raw) {
+				const saved = JSON.parse(raw) as Partial<OrganizeSynthesisState>;
+				if (saved && (saved.stage === "selecting" || saved.stage === "learner-draft" || saved.stage === "compare-edit")) {
+					return { ...initial, ...saved } as OrganizeSynthesisState;
+				}
+			}
+		} catch {
+			// unreadable memory: fall back to a fresh session, never to a blank screen
+		}
+		return initial;
+	});
+	useEffect(() => {
+		try {
+			window.sessionStorage.setItem(stageStorageKey, JSON.stringify(state));
+		} catch {
+			// persistence is a nicety; the in-memory stage still drives the UI
+		}
+	}, [stageStorageKey, state]);
+
+	/**
+	 * Demo mode (owner ask 2026-11-28): "演示/试验田不需要真版本的强弹窗提示".
+	 * With no API key configured the turn gate refuses with 503 and blocks the whole
+	 * flow, which makes the last two organize stages impossible to inspect. In demo
+	 * mode 发起整理 does NOT call the model: the stage machine still advances and a
+	 * clearly-labelled placeholder teacher draft stands in, so the UI can be walked.
+	 */
+	const lastInstructionRef = useRef("");
+	const [demoMode, setDemoMode] = useState(false);
+	useEffect(() => {
+		try {
+			setDemoMode(window.localStorage.getItem("lh.organize.demo") === "1");
+		} catch {
+			// no storage: stay in the real path
+		}
+	}, []);
+	const toggleDemoMode = useCallback(() => {
+		setDemoMode((on) => {
+			const next = !on;
+			try {
+				window.localStorage.setItem("lh.organize.demo", next ? "1" : "0");
+			} catch {
+				// persistence is a nicety
+			}
+			return next;
+		});
+	}, []);
+	const DEMO_TEACHER_DRAFT = zh
+		? "# 演示用整理稿（未接入模型）\n\n- 这一屏是老师稿的位置；演示模式下用占位文本代替真实生成。\n- 关掉「演示」后，这里才会出现模型真正整理出的稿。\n- 对照与导出流程仍可完整走一遍。"
+		: "# Demo teacher draft (no model call)\n\n- This is where the teacher draft appears; in demo mode it is placeholder text.\n- Turn demo mode off to see a real model-written draft.\n- The compare and export flow still works end to end.";
 
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const statsPortalRef = useRef<HTMLDivElement>(null);
@@ -120,7 +177,17 @@ export function OrganizeWorkbench({
 		};
 	}, []);
 
-	// Load course chats & assets
+	// Load course chats & assets. `membershipRevision` bumps when a session's course
+	// membership changes elsewhere (the rail's "移动到课程"): this tree is built from
+	// a snapshot taken here, so without a refetch a moved session keeps its old
+	// 未归属 mark — in the packaged app too, not just under the dev server.
+	const [membershipRevision, setMembershipRevision] = useState(0);
+	useEffect(() => {
+		const bump = () => setMembershipRevision((n) => n + 1);
+		window.addEventListener(SESSION_MEMBERSHIP_EVENT, bump);
+		return () => window.removeEventListener(SESSION_MEMBERSHIP_EVENT, bump);
+	}, []);
+
 	useEffect(() => {
 		let alive = true;
 		const qs = courseId ? `?courseId=${encodeURIComponent(courseId)}` : "";
@@ -139,7 +206,7 @@ export function OrganizeWorkbench({
 		return () => {
 			alive = false;
 		};
-	}, [courseId]);
+	}, [courseId, membershipRevision]);
 
 	const buckets = useMemo(
 		() =>
@@ -182,8 +249,9 @@ export function OrganizeWorkbench({
 			.filter((m) => m.role === "assistant" && m.text.trim());
 		const first = postStart[0]?.text ?? "";
 		const latest = postStart.at(-1)?.text ?? "";
-		return { teacherDraft: first, latestRefinement: latest };
-	}, [messages, state.startedAtIndex]);
+		const demo = demoMode && !first ? DEMO_TEACHER_DRAFT : "";
+		return { teacherDraft: first || demo, latestRefinement: latest || demo };
+	}, [messages, state.startedAtIndex, demoMode, DEMO_TEACHER_DRAFT]);
 
 	const toggleSelect = useCallback((id: string) => {
 		setSelectedIds((prev) => {
@@ -230,6 +298,7 @@ export function OrganizeWorkbench({
 
 	const handleStartOrganize = useCallback(
 		(instruction: string) => {
+			lastInstructionRef.current = instruction;
 			setFocusedMaterialId(null);
 			setPendingSideAskId(null);
 			const suggestedTitle =
@@ -244,10 +313,27 @@ export function OrganizeWorkbench({
 				instruction,
 				locale,
 			});
-			onSendText(payload);
+			if (!demoMode) onSendText(payload);
 		},
 		[selectedMaterials, sessionTitle, zh, messages.length, locale, onSendText],
 	);
+
+	/** Owner ask 2026-11-28: a failed teacher turn must be recoverable without
+	 *  leaving stage 2 and re-staging everything. */
+	const handleRetryTeacherDraft = useCallback(() => {
+		setFocusedMaterialId(null);
+		setPendingSideAskId(null);
+		setState((prev) => startOrganizeSynthesis(prev, messages.length, prev.exportTitle));
+		if (!demoMode) {
+			onSendText(
+				formatOrganizeStartPayload({
+					selectedMaterials,
+					instruction: lastInstructionRef.current,
+					locale,
+				}),
+			);
+		}
+	}, [demoMode, locale, messages.length, onSendText, selectedMaterials]);
 
 	const handleSendSideAsk = useCallback(
 		(material: OrganizeMaterialItem, question: string) => {
@@ -280,6 +366,9 @@ export function OrganizeWorkbench({
 
 	const handleBackToSelecting = useCallback(async () => {
 		if (switchingStageRef.current) return;
+		// Submitted materials are the running draft's input; re-staging mid-turn would
+		// change them underneath the teacher. Stop the turn first.
+		if (busy) return;
 		switchingStageRef.current = true;
 		try {
 			if (dictation?.active || isDictationActive()) {
@@ -297,9 +386,15 @@ export function OrganizeWorkbench({
 			switchingStageRef.current = false;
 		}
 		if (mountedRef.current) {
-			setState((prev) => ({ ...prev, stage: "selecting" }));
+			setState((prev) => ({
+				...prev,
+				stage: "selecting",
+				// A version that already had a teacher draft (or a revealed comparison)
+				// becomes obsolete the moment the materials change.
+				voidedDraft: prev.voidedDraft || prev.teacherRevealed || prev.startedAtIndex > 0,
+			}));
 		}
-	}, [dictation]);
+	}, [dictation, busy]);
 
 	const handleSendCompareFollowUp = useCallback(
 		(followUp: string) => {
@@ -370,12 +465,40 @@ export function OrganizeWorkbench({
 				{/* Quiet 3-step stage ribbon */}
 				<div className="flex shrink-0 items-center justify-between border-b border-border bg-card/30 px-5 py-2">
 					<div className="flex items-center gap-3">
+						{/* Owner report 2026-11-28: stopping was not always reachable — stage 1 hides it
+						    as soon as the goal box has text (the button switches to 发起整理) and
+						    stage 2 rendered no stop at all. The ribbon owns one for every stage. */}
+						{busy && onStop ? (
+							<button
+								type="button"
+								data-testid="organize-stop-btn"
+								aria-label={zh ? "停止生成" : "Stop generating"}
+								title={zh ? "停止这一轮生成" : "Stop this turn"}
+								onClick={onStop}
+								className="flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-destructive/50 bg-destructive/10 px-2 py-0.5 font-ui text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
+							>
+								<SquareIcon className="size-3" fill="currentColor" />
+								{zh ? "停止" : "Stop"}
+							</button>
+						) : null}
 						{state.stage !== "selecting" && (
 							<button
 								type="button"
 								data-testid="organize-back-selecting-btn"
+								// Owner rule 2026-11-28: the materials submitted are THIS draft's input.
+								// While the teacher is still writing, walking back to add material would
+								// silently mutate the input of a turn already running — closed until it
+								// settles (stop the turn first to re-stage).
+								disabled={busy}
+								title={
+									busy
+										? zh
+											? "老师正在写这一版。要换材料请先停止这轮"
+											: "The teacher is writing this draft. Stop the turn to re-stage."
+										: undefined
+								}
 								onClick={() => void handleBackToSelecting()}
-								className="flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-border/70 bg-background px-2 py-0.5 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+								className="flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-border/70 bg-background px-2 py-0.5 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
 							>
 								<ArrowLeftIcon className="size-3" />
 								{zh ? "选材" : "Materials"}
@@ -483,6 +606,8 @@ export function OrganizeWorkbench({
 							onStop={onStop}
 							onDropExternalFiles={ingestExternalFiles}
 							onPickExternalFiles={() => fileInputRef.current?.click()}
+							demoMode={demoMode}
+							onToggleDemoMode={toggleDemoMode}
 						/>
 					) : (
 						<SynthesisStudio
@@ -502,6 +627,7 @@ export function OrganizeWorkbench({
 							onStop={onStop}
 							onBackToSelecting={() => void handleBackToSelecting()}
 							onUnlockWithLearnerDraft={handleUnlockWithLearnerDraft}
+							onRetryTeacherDraft={handleRetryTeacherDraft}
 							onUpdateFinalDoc={(finalDoc) =>
 								setState((prev) => ({ ...prev, finalDoc }))
 							}
@@ -514,23 +640,29 @@ export function OrganizeWorkbench({
 					)}
 				</div>
 
-				{/* Compact editorial StatsBar & ModelControl footer (2–4px radius, matte shadow-sm) */}
+				{/* Stats & model control. Owner report 2026-11-28: as a full-bleed
+				    `border-t` strip pinned to the window edge it read as a separate
+				    object from the centred compose card above it ("很割裂"). It now
+				    uses the same card language and the same centred measure, so the
+				    model choice belongs to the same surface as the writing box. */}
 				{stats && (
-					<div
-						data-testid="organize-stats-wrap"
-						className="shrink-0 border-t border-border/70 bg-card/30 px-4 py-1.5"
-					>
-						<StatsBar
-							turns={stats.turns}
-							contextTokens={stats.contextTokens}
-							cliContextWindow={stats.cliContextWindow}
-							pricing={stats.pricing}
-							chatId={chatId}
-							onModelChange={stats.onModelChange}
-							editorial
-							portalRef={statsPortalRef}
-						/>
-						<div ref={statsPortalRef} />
+					<div className="shrink-0 px-4 pb-2">
+						<div
+							data-testid="organize-stats-wrap"
+							className="mx-auto w-full max-w-3xl rounded-lg border border-border/70 bg-card px-3 py-1.5"
+						>
+							<StatsBar
+								turns={stats.turns}
+								contextTokens={stats.contextTokens}
+								cliContextWindow={stats.cliContextWindow}
+								pricing={stats.pricing}
+								chatId={chatId}
+								onModelChange={stats.onModelChange}
+								editorial
+								portalRef={statsPortalRef}
+							/>
+							<div ref={statsPortalRef} />
+						</div>
 					</div>
 				)}
 			</div>

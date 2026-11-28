@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
 import type { ChatDeleteMode, CourseListItem, CourseType, ThemeMode } from "@/src/core";
-import { ChevronRightIcon, DumbbellIcon, FolderPlusIcon, MicIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, DumbbellIcon, FolderPlusIcon, MicIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { ActivitySection } from "@/components/activity-dock";
 import { CoverageMenuBlock } from "@/components/extraction-coverage";
 import { LhMark } from "@/components/lh-mark";
@@ -36,6 +36,7 @@ import { ThemeModeToggle } from "@/components/theme-mode-toggle";
 import { useFeatures } from "@/components/features-provider";
 import { getCourseModeSpec, getPresetSpec, ORDERED_COURSE_MODES } from "@/lib/course-modes";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { sessionDisplayTitle, SESSION_MEMBERSHIP_EVENT } from "@/lib/session-label";
 import type { Locale, MessageKey } from "@/lib/i18n/messages";
 import { HostContentRootContext, HostRouteLifetimeProvider } from "@/components/host-content-root";
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
@@ -353,7 +354,7 @@ export function SessionRow({
 		>
 			<SessionStatus busy={chat.busy || chat.compacting} />
 			<span className="min-w-0 flex-1">
-				<span className={cn("block truncate", sidebarNameFont(compact))}>{chat.title}</span>
+				<span className={cn("block truncate", sidebarNameFont(compact))}>{sessionDisplayTitle(chat, locale !== "en")}</span>
 				{!compact && <span className="block text-xs text-muted-foreground">{sessionMeta(chat, locale)}</span>}
 			</span>
 			{/* The dumbbell rides the FAR RIGHT (owner round 6, 2026-10-05) —
@@ -427,8 +428,16 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 /** The three-way kind filter (practice sessions, owner 2026-10-04):
  *  Teaching / All / Practice — a client-side filter over the same
  *  snapshot, persisted in localStorage, defaulting to All. */
-export type SessionKindFilter = "teach" | "all" | "practice";
+/** Course-type filter for the session list. The fork grew from two modes to six,
+ *  so the band is built from `ORDERED_COURSE_MODES` instead of a hardcoded pair. */
+export type SessionTypeFilter = CourseType | "all";
+const SESSION_TYPE_FILTERS: readonly SessionTypeFilter[] = ["all", ...ORDERED_COURSE_MODES.map((m) => m.type)];
+/** The owning type of a session row: explicit courseType, else practice/teach. */
+function effectiveSessionType(c: { courseType?: CourseType; kind?: string }): CourseType {
+	return c.courseType ?? (c.kind === "practice" ? "practice" : "teach");
+}
 const KIND_FILTER_KEY = "lh:session-kind-filter";
+const LAST_COURSE_KEY = "lh:session-last-course";
 
 function SessionsSidebar({
 	onSnapshot,
@@ -446,19 +455,49 @@ function SessionsSidebar({
 		onSnapshot?.({ chats, courses });
 	}, [chats, courses, onSnapshot]);
 	const [creatingCourse, setCreatingCourse] = useState(false);
+	/** Owner ask (2026-11-28): ONE create button, type in a second level, and the
+	 *  last course target remembered so the next session can go straight there. */
+	const [createOpen, setCreateOpen] = useState(false);
+	const [demoOn, setDemoOn] = useState(false);
+	useEffect(() => {
+		try {
+			setDemoOn(window.localStorage.getItem("lh.organize.demo") === "1");
+		} catch {
+			setDemoOn(false);
+		}
+	}, []);
+	const [lastCourseId, setLastCourseId] = useState<string | null>(null);
+	useEffect(() => {
+		setLastCourseId(window.localStorage.getItem(LAST_COURSE_KEY));
+	}, []);
+	const lastCourse = useMemo(
+		() => (courses ?? []).find((c) => c.id === lastCourseId) ?? null,
+		[courses, lastCourseId],
+	);
 	const [query, setQuery] = useState("");
-	const [kindFilter, setKindFilter] = useState<SessionKindFilter>("all");
+	const [typeFilter, setTypeFilter] = useState<SessionTypeFilter>("all");
 	useEffect(() => {
 		const stored = window.localStorage.getItem(KIND_FILTER_KEY);
-		if (stored === "teach" || stored === "all" || stored === "practice") setKindFilter(stored);
+		if (stored && SESSION_TYPE_FILTERS.includes(stored as SessionTypeFilter)) setTypeFilter(stored as SessionTypeFilter);
 	}, []);
-	const setFilter = useCallback((f: SessionKindFilter) => {
-		setKindFilter(f);
+	const setFilter = useCallback((f: SessionTypeFilter) => {
+		setTypeFilter(f);
 		window.localStorage.setItem(KIND_FILTER_KEY, f);
 	}, []);
 	const pathname = usePathname();
 	const router = useRouter();
 	const { open: openSettings } = useSettingsDialog();
+	const createSection = useCallback(
+		(type: CourseType) => {
+			setCreateOpen(false);
+			const params = new URLSearchParams({ courseType: type });
+			// Remembered target wins; otherwise the session starts in 未归类 and can be
+			// retargeted in place (right-click → Move to course / create a folder).
+			// Only carry the memory when the course still EXISTS: a deleted course would\n			// otherwise send the new session to a dead id and land it nowhere.\n			if (lastCourse) params.set("courseId", lastCourse.id);
+			router.push(`/chat/new?${params.toString()}`);
+		},
+		[lastCourse, router],
+	);
 
 	/* New session (owner, 2026-09-13): NO POST — the button opens the
 	   sessionless draft view; the session is created only when the first
@@ -497,9 +536,9 @@ function SessionsSidebar({
 	}, [searching, query, openFolders, setFolderOpen]);
 	const tree = useMemo(() => {
 		if (!chats) return null;
-		const include = kindFilter === "all" ? undefined : (c: ChatListItem) => (c.kind ?? "teach") === kindFilter;
+		const include = typeFilter === "all" ? undefined : (c: ChatListItem) => effectiveSessionType(c) === typeFilter;
 		return buildSessionTree(chats, organization, { query, include });
-	}, [chats, kindFilter, organization, query]);
+	}, [chats, typeFilter, organization, query]);
 	const rows = useMemo(() => tree && flattenSessionTree(tree, isFolderOpen), [tree, isFolderOpen]);
 	// The keyboard walk follows the visible session rows in tree order.
 	const shown = useMemo(() => rows?.flatMap((r) => r.type === "session" ? [r.session] : []) ?? null, [rows]);
@@ -671,6 +710,21 @@ function SessionsSidebar({
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify(patch),
 				});
+				// This rail's own list already updated optimistically; the surfaces that
+				// snapshot the session list (organize/review material trees) must refetch
+				// or a moved session keeps its old 未归属 mark until a manual reload.
+				window.dispatchEvent(new Event(SESSION_MEMBERSHIP_EVENT));
+				// Remember the target the owner chose, so the create button can offer it
+				// next time (and say so) instead of silently landing in 未归类.
+				if (patch.courseId !== undefined) {
+					if (patch.courseId) {
+						window.localStorage.setItem(LAST_COURSE_KEY, patch.courseId);
+						setLastCourseId(patch.courseId);
+					} else {
+						window.localStorage.removeItem(LAST_COURSE_KEY);
+						setLastCourseId(null);
+					}
+				}
 				void refresh();
 			} catch {
 				void refresh();
@@ -899,8 +953,8 @@ function SessionsSidebar({
 		featuresMounted && features.courseLibrary && getPresetSpec(features.studyPreset).showCourseTree;
 	const activeChatId = pathname.startsWith("/chat/") && pathname !== "/chat/new" ? pathname.slice("/chat/".length) : null;
 	const kindFilteredChats = useMemo(
-		() => (kindFilter === "all" || !chats ? chats : chats.filter((c) => (c.kind ?? "teach") === kindFilter)),
-		[chats, kindFilter],
+		() => (typeFilter === "all" || !chats ? chats : chats.filter((c) => effectiveSessionType(c) === typeFilter)),
+		[chats, typeFilter],
 	);
 
 	return (
@@ -955,24 +1009,14 @@ function SessionsSidebar({
 					<button
 						type="button"
 						data-testid="new-session"
-						title={t("nav.newTeach")}
-						onClick={() => void newSession()}
+						title={t("nav.newSection")}
+						aria-expanded={createOpen}
+						onClick={() => setCreateOpen((v) => !v)}
 						className="lh-label-zh-auto flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						<PlusIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">{t("nav.newTeach")}</span>
-						<span className="sr-only">create a new teaching session</span>
-					</button>
-					<button
-						type="button"
-						data-testid="new-session-practice"
-						title={t("nav.newPractice")}
-						onClick={() => router.push("/chat/new?mode=practice")}
-						className="lh-label-zh-auto flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-					>
-						<DumbbellIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">{t("nav.newPractice")}</span>
-						<span className="sr-only">create a new practice session</span>
+						<span className="min-w-0 flex-1 truncate text-left">{t("nav.newSection")}</span>
+						<ChevronDownIcon className={cn("size-3 shrink-0 transition-transform", createOpen && "rotate-180")} />
 					</button>
 					<button
 						type="button"
@@ -987,7 +1031,87 @@ function SessionsSidebar({
 							{formatBinding(bindingForAction("command-palette"))}
 						</kbd>
 					</button>
+					<button
+						type="button"
+						data-testid="demo-mode-toggle"
+						aria-pressed={demoOn}
+						title={t("nav.demoHint")}
+						onClick={() => {
+						const next = !demoOn;
+							try {
+								window.localStorage.setItem("lh.organize.demo", next ? "1" : "0");
+							} catch {
+								// storage is optional; the event below still syncs open docks
+							}
+							setDemoOn(next);
+							window.dispatchEvent(new Event("lh:demo-changed"));
+						}}
+						className={cn(
+							"lh-label-zh-auto flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider transition-colors",
+							demoOn ? "text-primary hover:bg-accent" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+						)}
+					>
+						<span className="size-1.5 shrink-0 rounded-full bg-current opacity-70" />
+						<span className="min-w-0 truncate">{t("nav.demoMode")}</span>
+					</button>
 				</PluginSidebarActions>
+
+				{/* The create menu must live OUTSIDE PluginSidebarActions: that wrapper is
+				    `max-h-[10.25rem] overflow-y-auto` (plugin-chrome.tsx), so a menu inside
+				    it gets clipped and the hint needs a wheel to reach — the owner's
+				    "提示就被吞了". Here it is a normal block: opening it pushes the whole
+				    session column (search, filter, tree) down instead. */}
+				{createOpen && (
+					<div
+						data-testid="new-section-menu"
+						className="mx-3 mb-2 flex shrink-0 flex-col gap-0.5 rounded-md border border-border/60 bg-background p-1"
+					>
+						<span className="lh-label-zh-auto px-2 pt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground/70">
+							{t("nav.newSectionType")}
+						</span>
+						{ORDERED_COURSE_MODES.map((spec) => (
+							<button
+								key={spec.type}
+								type="button"
+								data-testid={`new-section-${spec.type}`}
+								onClick={() => createSection(spec.type)}
+								className="flex items-center justify-between rounded-md px-2 py-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							>
+								<span>{t(`courseType.${spec.type}` as MessageKey)}</span>
+								{lastCourse ? (
+									<span className="ml-2 font-mono text-[10px] tabular-nums text-muted-foreground/60">
+										→ {lastCourse.name}
+									</span>
+								) : null}
+							</button>
+						))}
+						<p className="mt-0.5 border-t border-border/60 px-2 pt-1 text-[10px] leading-relaxed text-muted-foreground/70">
+							{lastCourse
+								? t("nav.newSectionRemembered", { course: lastCourse.name })
+								: t("nav.newSectionUnfiled")}
+							{lastCourse ? (
+								<button
+									type="button"
+									data-testid="new-section-target-reset"
+									onClick={() => {
+										// Clearing the memory here is the direct path back to 未归类;
+										// previously the only way was moving a session out of its course.
+										try {
+											window.localStorage.removeItem(LAST_COURSE_KEY);
+										} catch {
+											// no storage: the in-memory clear below still applies
+										}
+										setLastCourseId(null);
+									}}
+									className="ml-1 cursor-pointer rounded-sm underline decoration-dotted underline-offset-2 hover:text-foreground"
+								>
+									{t("nav.newSectionReset")}
+								</button>
+							) : null}
+							<span className="block">{t("nav.newSectionHint")}</span>
+						</p>
+					</div>
+				)}
 
 				<div className="mx-3 mb-2 flex items-center gap-2">
 					<span className="lh-label-zh-auto text-xs uppercase tracking-widest text-muted-foreground/70">{t("nav.sessions")}</span>
@@ -1085,21 +1209,21 @@ function SessionsSidebar({
 				    hatch on the right, mirroring the create-buttons above.
 				    Persisted client-side. */}
 				<div data-testid="session-kind-filter-band" className="pb-2">
-				<div className="mx-3 flex items-center gap-0.5 rounded-md border border-border/60 bg-background p-0.5" data-testid="session-kind-filter">
-					{(["teach", "practice", "all"] as const).map((f) => (
+				<div className="mx-3 flex flex-wrap items-center gap-0.5 rounded-md border border-border/60 bg-background p-0.5" data-testid="session-kind-filter">
+					{SESSION_TYPE_FILTERS.map((f) => (
 						<button
 							key={f}
 							type="button"
 							data-testid={`kind-filter-${f}`}
 							onClick={() => setFilter(f)}
 							className={cn(
-								"lh-label-zh-auto flex-1 rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider transition-colors",
-								kindFilter === f
+								"lh-label-zh-auto cursor-pointer rounded-sm px-1.5 py-1 text-[10px] uppercase tracking-wide transition-colors",
+								typeFilter === f
 									? "bg-accent text-foreground"
 									: "text-muted-foreground hover:text-foreground",
 							)}
 						>
-							{f === "teach" ? t("nav.filter.teach") : f === "all" ? t("nav.filter.all") : t("nav.filter.practice")}
+							{f === "all" ? t("nav.filter.all") : t(`courseType.${f}` as MessageKey)}
 						</button>
 					))}
 				</div>
@@ -1235,6 +1359,43 @@ function SessionsSidebar({
 								</button>
 								{ctxSubmenu === "move" && (
 									<div className="ml-2 flex max-h-36 flex-col gap-0.5 overflow-y-auto border-l border-border/60 pl-1.5">
+										{/* In-place folder creation (owner ask 2026-11-28): a session that
+										    landed in 未归类 can be retargeted to an existing course OR get a
+										    brand-new folder right here, without leaving the rail. The new
+										    course is created as "新建一节"; rename it afterwards. */}
+										<button
+											type="button"
+											data-testid="ctx-new-course-and-move"
+											onClick={() => {
+												void (async () => {
+													const id = ctxChatId;
+													if (!id) return;
+													try {
+														const res = await fetch("/api/courses", {
+															method: "POST",
+															headers: { "Content-Type": "application/json" },
+															body: JSON.stringify({ name: t("nav.newSection") }),
+														});
+														if (!res.ok) return;
+														const data = (await res.json()) as { course?: { id?: string } };
+														const courseId = data.course?.id;
+														if (!courseId) return;
+														await patchChatCourse(id, { courseId });
+														const cs = await fetch("/api/courses", { cache: "no-store" })
+															.then((r) => (r.ok ? r.json() : null))
+															.catch(() => null);
+														if (cs && Array.isArray((cs as { courses?: unknown }).courses)) {
+															setCourses((cs as { courses: CourseListItem[] }).courses);
+														}
+													} catch {
+														// leave the session where it was; the rail stays consistent
+													}
+												})();
+											}}
+											className="truncate rounded-md px-2 py-1 text-left text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+										>
+											＋ {t("nav.newCourseAndMove")}
+										</button>
 										{(courses ?? []).map((course) => (
 											<button
 												key={course.id}

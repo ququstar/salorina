@@ -369,7 +369,21 @@ export function CourseTree({
 				);
 			})}
 
-			{/* Unfiled sessions sit directly at depth 0 under courses, matching v0.7.0 native layout. */}
+			{/* Unfiled sessions sit directly at depth 0 under courses, matching v0.7.0
+			    native layout — but they now get a caption: without one they read as
+			    rows of some course (and `nav.unclassified` was a dead string). */}
+			{model.unclassified.length > 0 && (
+				<div data-testid="course-group-unclassified" className="relative">
+					<SidebarFolderRule depth={0} edge="top" />
+					<div className="flex items-center gap-1.5 px-3 py-1 font-ui text-[11px] uppercase tracking-wider text-muted-foreground">
+						<FolderIcon className="size-3 shrink-0" />
+						<span className="truncate">{t("nav.unclassified")}</span>
+						<span className="font-mono text-[10px] tabular-nums text-muted-foreground/70">
+							{model.unclassified.length}
+						</span>
+					</div>
+				</div>
+			)}
 			{model.unclassified.map((chat) => renderSession(chat, 0))}
 
 			{/* Hidden-by-preset sessions remain reachable in a single collapsed folder at the bottom. */}

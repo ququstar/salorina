@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ToolContentResponse } from "@/components/ai-elements/message";
+import { MaterialViewer, type MaterialViewTarget } from "@/components/material-viewer";
 import {
 	finishDictation,
 	isDictationActive,
@@ -68,6 +69,9 @@ export interface MaterialStageProps {
 	onStop?: () => void;
 	onDropExternalFiles: (files: FileList | File[]) => void;
 	onPickExternalFiles: () => void;
+	/** Demo mode: 发起整理 advances the stage WITHOUT calling the model. */
+	demoMode?: boolean;
+	onToggleDemoMode?: () => void;
 }
 
 /**
@@ -97,6 +101,8 @@ export function MaterialStage({
 	onStop,
 	onDropExternalFiles,
 	onPickExternalFiles,
+	demoMode,
+	onToggleDemoMode,
 }: MaterialStageProps) {
 	const { locale } = useLocale();
 	const zh = locale !== "en";
@@ -104,6 +110,28 @@ export function MaterialStage({
 	const controller = useOptionalInteractionLayers();
 
 	const [hoveredId, setHoveredId] = useState<string | null>(null);
+	/** Right-click opens the ORIGINAL of a material in its own closable window
+	 *  (owner rule 2026-11-28: a title alone does not tell you what it is). */
+	const [viewTarget, setViewTarget] = useState<MaterialViewTarget | null>(null);
+	// Owner report 2026-11-28: the hover summary used to be an in-flow expansion
+	// inside the card, so showing it grew the card and pushed the whole grid row
+	// down. It now floats below the card; this timer just keeps it from blinking
+	// when the pointer crosses the small gap under the card.
+	const hoverCloseRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const cancelHoverClose = () => {
+		if (hoverCloseRef.current) {
+			clearTimeout(hoverCloseRef.current);
+			hoverCloseRef.current = null;
+		}
+	};
+	const scheduleHoverClose = (id: string) => {
+		cancelHoverClose();
+		hoverCloseRef.current = setTimeout(() => {
+			hoverCloseRef.current = null;
+			setHoveredId((cur) => (cur === id ? null : cur));
+		}, 220);
+	};
+	useEffect(() => cancelHoverClose, []);
 	const [masterInput, setMasterInput] = useState("");
 	const [sideDrafts, setSideDrafts] = useState<Record<string, string>>({});
 	const [masterExpanded, setMasterExpanded] = useState(true);
@@ -414,6 +442,62 @@ export function MaterialStage({
 	const dialogTransition = reducedMotion ? { duration: 0 } : STUDY_SPRING;
 	const barTransition = reducedMotion ? { duration: 0 } : MICRO_TRANSITION;
 
+	/**
+	 * Column stacks instead of CSS multi-column: `columns-*` re-balances whenever a
+	 * card's height changes, so hovering the LAST card of a column made cards jump
+	 * between columns ("卡来卡去", owner report 2026-11-28). Explicit stacks split
+	 * row-first (index % count) and a growing preview can only ever push its own
+	 * column down — which is also the original left-to-right reading order.
+	 */
+	const [autoColumns, setAutoColumns] = useState(1);
+	useEffect(() => {
+		const two = window.matchMedia("(min-width: 640px)");
+		const three = window.matchMedia("(min-width: 1024px)");
+		const sync = () => setAutoColumns(three.matches ? 3 : two.matches ? 2 : 1);
+		sync();
+		two.addEventListener?.("change", sync);
+		three.addEventListener?.("change", sync);
+		return () => {
+			two.removeEventListener?.("change", sync);
+			three.removeEventListener?.("change", sync);
+		};
+	}, []);
+
+	/** Owner request 2026-11-28: the grid density is the learner's call. `null`
+	 *  keeps the breakpoint default; an explicit 1–4 wins and is remembered. */
+	const COLUMNS_KEY = "lh.organize.materialColumns";
+	const [columnsPref, setColumnsPref] = useState<number | null>(null);
+	useEffect(() => {
+		try {
+			const stored = Number(window.localStorage.getItem(COLUMNS_KEY));
+			if (Number.isInteger(stored) && stored >= 1 && stored <= 4) setColumnsPref(stored);
+		} catch {
+			// private mode / no storage: keep the automatic default
+		}
+	}, []);
+	const chooseColumns = (next: number | null) => {
+		setColumnsPref(next);
+		try {
+			if (next) window.localStorage.setItem(COLUMNS_KEY, String(next));
+			else window.localStorage.removeItem(COLUMNS_KEY);
+		} catch {
+			// remember-for-next-time is a nicety, never a requirement
+		}
+	};
+	const columnCount = Math.max(1, Math.min(4, columnsPref ?? autoColumns));
+
+	function renderCardColumns(items: readonly OrganizeMaterialItem[]) {
+		return (
+			<div className="flex items-start gap-2.5">
+				{Array.from({ length: columnCount }, (_, column) => (
+					<div key={column} className="flex min-w-0 flex-1 flex-col gap-2.5">
+						{items.filter((_, index) => index % columnCount === column).map(renderMaterialCard)}
+					</div>
+				))}
+			</div>
+		);
+	}
+
 	const renderMaterialCard = (item: OrganizeMaterialItem) => {
 		const isSelected = selectedIds.has(item.id);
 		const isFocused = focusedMaterialId === item.id;
@@ -444,13 +528,37 @@ export function MaterialStage({
 						: FileTextIcon;
 
 		return (
-			<div key={item.id} className="relative flex flex-col">
+			<div
+				key={item.id}
+				className={cn("relative flex flex-col", isHovered && !isFocused && "z-20")}
+				// Hover lives on the WRAPPER, not the card: the preview floats out of
+				// flow below the card, and a short close delay keeps it stable while
+				// the pointer crosses the gap (owner report 2026-11-28: an in-flow
+				// preview animated `height: 0 -> auto`, which grew the card and
+				// pushed every sibling card in the row).
+				onMouseEnter={() => {
+					cancelHoverClose();
+					setHoveredId(item.id);
+				}}
+				onMouseLeave={() => scheduleHoverClose(item.id)}
+			>
 				<div
 					data-testid={`organize-card-${item.kind}`}
 					data-selected={isSelected ? "true" : "false"}
 					data-focused={isFocused ? "true" : "false"}
-					onMouseEnter={() => setHoveredId(item.id)}
-					onMouseLeave={() => setHoveredId((cur) => (cur === item.id ? null : cur))}
+					onContextMenu={(e) => {
+						e.preventDefault();
+						setViewTarget({
+							title: item.title,
+							subtitle: item.subtitle,
+							summary: item.summary,
+							sourceKind: item.sourceKind,
+							refId: item.refId,
+							content: item.inlineContent,
+							imageDataUrl: item.imageDataUrl,
+							format: item.assetFormat,
+						});
+					}}
 					onClick={() => onToggleSelect(item.id)}
 					role="button"
 					tabIndex={0}
@@ -461,7 +569,9 @@ export function MaterialStage({
 						}
 					}}
 					className={cn(
-						"group relative flex cursor-pointer flex-col gap-1.5 rounded-sm border p-3 text-left transition-colors",
+						"group relative flex cursor-pointer flex-col gap-1.5 rounded-lg border p-3 text-left",
+						"transition-[background-color,border-color,box-shadow] duration-200 ease-out",
+						isHovered && !isFocused && "shadow-sm",
 						isFocused
 							? "border-primary bg-card ring-1 ring-primary/30"
 							: isSelected
@@ -523,21 +633,32 @@ export function MaterialStage({
 						</div>
 					)}
 
-					{/* Hover summary preview — compact inline expansion, never overflows viewport */}
-					<AnimatePresence initial={false}>
-						{(isHovered || isFocused) && (
-							<motion.p
-								initial={reducedMotion ? false : { opacity: 0, height: 0 }}
-								animate={{ opacity: 1, height: "auto" }}
-								exit={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-								transition={MICRO_TRANSITION}
-								className="overflow-hidden border-t border-border/50 pt-1.5 font-ui text-[11px] leading-relaxed text-muted-foreground"
+					{/* Hover summary preview: IN FLOW below the card, so the cards beneath
+					    (same column) slide down — but the negative bottom margin makes the
+					    shift smaller than the panel itself, i.e. the panel overlaps the
+					    next card a little instead of fully displacing it. Height animates
+					    from 0, so the push is a transition, never a jump (owner report
+					    2026-11-28: it used to appear as one instant block). */}
+				</div>
+
+				<AnimatePresence initial={false}>
+					{isHovered && !isFocused && item.summary ? (
+						<motion.div
+							initial={reducedMotion ? false : { height: 0, opacity: 0, marginBottom: 0 }}
+							animate={{ height: "auto", opacity: 1, marginBottom: -26 }}
+							exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0, marginBottom: 0 }}
+							transition={reducedMotion ? { duration: 0 } : { duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+							className="relative z-10 overflow-hidden"
+						>
+							<div
+								data-testid={`organize-card-preview-${item.kind}`}
+								className="mt-1.5 max-h-28 overflow-hidden rounded-sm border border-border/70 bg-popover px-2.5 py-2 font-ui text-[11px] leading-relaxed text-muted-foreground shadow-sm"
 							>
 								{item.summary}
-							</motion.p>
-						)}
-					</AnimatePresence>
-				</div>
+							</div>
+						</motion.div>
+					) : null}
+				</AnimatePresence>
 
 				{/* Morphing Side Dialog — springs directly from the master bottom dock */}
 				{isFocused && (
@@ -709,8 +830,52 @@ export function MaterialStage({
 				dragOver && "bg-primary/5",
 			)}
 		>
-			<OverlayScrollArea scrollRef={stageScrollRef} thumbClassName="rounded-[2px]" className="min-h-0 flex-1">
-				<div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-5 pb-36">
+			<MaterialViewer target={viewTarget} onClose={() => setViewTarget(null)} />
+			<OverlayScrollArea
+				scrollRef={stageScrollRef}
+				thumbClassName="rounded-[2px]"
+				// Owner report 2026-11-28: hovering the LAST row pushed everything above
+				// up instead of growing downward — that is scroll anchoring reacting to
+				// content appearing below the viewport. The tail padding below absorbs
+				// the growth of the hover preview (max-h-28 + gap), so nothing needs to
+				// move; anchoring off keeps the viewport pinned either way.
+				className="min-h-0 flex-1 [overflow-anchor:none]"
+			>
+				<div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-5 pb-52 [overflow-anchor:none]">
+					{/* Grid density control: the learner picks how wide the cards are. */}
+					<div className="-mb-3 flex items-center justify-end gap-1 font-ui text-[10px] text-muted-foreground">
+						<span className="uppercase tracking-wider">{zh ? "栅格" : "Columns"}</span>
+						{([null, 1, 2, 3, 4] as const).map((value) => {
+							const active = columnsPref === value;
+							return (
+								<button
+									key={String(value ?? "auto")}
+									type="button"
+									data-testid={`organize-columns-${value ?? "auto"}`}
+									aria-pressed={active}
+									title={
+										value === null
+											? zh
+												? "随窗口自动"
+												: "Follow the window"
+											: zh
+												? `${value} 列`
+												: `${value} columns`
+									}
+									onClick={() => chooseColumns(value)}
+									className={cn(
+										"cursor-pointer rounded-sm px-1.5 py-0.5 font-mono tabular-nums transition-colors",
+										active
+											? "bg-accent text-foreground"
+											: "text-muted-foreground/70 hover:bg-accent/60 hover:text-foreground",
+									)}
+								>
+									{value ?? (zh ? "自动" : "Auto")}
+								</button>
+							);
+						})}
+					</div>
+
 					{/* Section 1: Lecture Summaries */}
 					<section aria-label={zh ? "专讲课摘要" : "Lecture summaries"}>
 						<div className="mb-2.5 flex items-center justify-between">
@@ -734,9 +899,7 @@ export function MaterialStage({
 						</div>
 
 						{buckets.lectures.length > 0 ? (
-							<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-								{buckets.lectures.map(renderMaterialCard)}
-							</div>
+							renderCardColumns(buckets.lectures)
 						) : (
 							<div className="rounded-sm border border-dashed border-border/80 px-4 py-5 font-ui text-xs text-muted-foreground">
 								{zh
@@ -759,9 +922,7 @@ export function MaterialStage({
 						</div>
 
 						{buckets.visuals.length > 0 ? (
-							<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-								{buckets.visuals.map(renderMaterialCard)}
-							</div>
+							renderCardColumns(buckets.visuals)
 						) : (
 							<div className="rounded-sm border border-dashed border-border/60 px-4 py-3.5 font-ui text-xs text-muted-foreground/80">
 								{zh
@@ -785,10 +946,7 @@ export function MaterialStage({
 									</span>
 								</div>
 							</div>
-							<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-								{buckets.notes.map(renderMaterialCard)}
-								{buckets.external.map(renderMaterialCard)}
-							</div>
+							{renderCardColumns([...buckets.notes, ...buckets.external])}
 						</section>
 					)}
 				</div>
@@ -850,32 +1008,32 @@ export function MaterialStage({
 							if (!primaryDictation.blocked && !compacting) primaryDictation.toggle();
 						}
 					}}
-					className="pointer-events-auto flex w-full max-w-3xl flex-col gap-2 rounded-sm border border-border bg-card p-3 shadow-sm"
+					className="pointer-events-auto flex w-full max-w-3xl flex-col gap-2"
 				>
 					{/* Header row: staged count + collapse button (1 button) */}
-					<div className="flex items-center justify-between gap-2">
+					<div className="flex items-center justify-between gap-2 px-0.5">
 						<span className="font-ui text-[11px] tabular-nums text-muted-foreground">
 							{zh
-								? `已收入整理台 (${selectedMaterials.length})`
-								: `Staged (${selectedMaterials.length})`}
+								? `整理指令 · 已收 ${selectedMaterials.length} 份`
+								: `Organize brief · ${selectedMaterials.length} staged`}
 						</span>
 						<button
 							type="button"
 							data-testid="organize-master-collapse"
 							onClick={handleCollapseMaster}
 							aria-label={zh ? "收起整理台" : "Collapse organize dock"}
-							className="flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 font-ui text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-[3px] px-1.5 py-0.5 font-ui text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 						>
-							<span>{zh ? "收起" : "Collapse"}</span>
+							<span className="whitespace-nowrap">{zh ? "收起" : "Collapse"}</span>
 							<ChevronDownIcon className="size-3" />
 						</button>
 					</div>
 
 					{/* Staged materials chip tray (strictly <= 3 buttons) */}
-					<div data-testid="organize-staged-chips" className="flex flex-wrap items-center gap-1.5">
+					<div data-testid="organize-staged-chips" className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2 py-1.5">
 						{selectedMaterials.length === 0 ? (
 							<span className="font-ui text-[11px] text-muted-foreground/70">
-								{zh ? "点选上方任意摘要/演示，或直接写下整理目标" : "Click cards above or type a goal below"}
+								{zh ? "点选上方材料；下面写「怎么整理」，提问请用主输入框" : "Pick cards above; describe HOW to organize here — ask questions in the main composer"}
 							</span>
 						) : (
 							<>
@@ -917,7 +1075,7 @@ export function MaterialStage({
 					</div>
 
 					{/* Master prompt + Dictation + Primary Action (<= 2 buttons in action row) */}
-					<div className="flex flex-col gap-2">
+					<div className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-card px-2 py-1.5">
 						<textarea
 							ref={masterTextareaRef}
 							data-testid="organize-master-input"
@@ -946,22 +1104,41 @@ export function MaterialStage({
 							rows={2}
 							placeholder={
 								zh
-									? "统筹整理要求（可选，如：做成概念对比表 + 易混边界；发起后将先遮罩老师草稿，等你写几句脉络再解锁对照）"
-									: "Optional organize goal (e.g. comparison table + boundaries). Teacher draft stays veiled until you write a few lines first."
+									? "怎么整理？（例：做成概念对比表，标出易混边界）"
+									: "How should I organize? (e.g. a comparison table with the tricky boundaries)"
 							}
-							className="field-sizing-content lh-input max-h-40 min-h-[44px] w-full resize-none rounded-sm border border-border bg-background px-3 py-2 text-foreground outline-none focus:border-primary/70"
+							className="field-sizing-content lh-input max-h-40 min-h-[36px] w-full resize-none border-0 bg-transparent px-1 py-1 text-foreground outline-none placeholder:text-muted-foreground/60"
 						/>
-						<div className="flex items-center justify-between gap-2">
+						<div className="flex items-center gap-2">
+							<div className="min-w-0 flex-1">
 							{primaryDictation ? (
 								<OrganizeDictationBar
 									dictation={primaryDictation}
 									disabled={compacting}
 								/>
 							) : (
-								<span className="font-ui text-[11px] text-muted-foreground">
-									{zh ? "↵ 发起整理 · ⇧↵ 换行" : "↵ start · ⇧↵ newline"}
+								<span className="font-ui text-[10px] text-muted-foreground/60">
+									{zh ? "↵ 发起 · ⇧↵ 换行" : "↵ start · ⇧↵ newline"}
 								</span>
 							)}
+							</div>
+							{onToggleDemoMode ? (
+								<button
+									type="button"
+									data-testid="organize-demo-toggle"
+									aria-pressed={Boolean(demoMode)}
+									title={zh ? "演示：不调用模型，用占位老师稿走完后两阶段" : "Demo: skip the model and walk the later stages with a placeholder draft"}
+									onClick={onToggleDemoMode}
+									className={cn(
+										"mr-1 cursor-pointer rounded-sm border px-2 py-0.5 font-ui text-[10px] transition-colors",
+										demoMode
+											? "border-primary/60 bg-primary/10 text-primary"
+											: "border-border/70 text-muted-foreground hover:border-border hover:text-foreground",
+									)}
+								>
+									{zh ? "演示" : "Demo"}
+								</button>
+							) : null}
 							<button
 								type="button"
 								data-testid="organize-start-btn"
@@ -977,7 +1154,7 @@ export function MaterialStage({
 								disabled={compacting || masterAction === "none"}
 								onClick={() => void submitMaster()}
 								className={cn(
-									"flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-3.5 font-ui text-xs font-medium transition-opacity disabled:cursor-not-allowed disabled:opacity-40",
+									"flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-sm px-2.5 font-ui text-[11px] font-medium transition-opacity disabled:cursor-not-allowed disabled:opacity-40",
 									masterAction === "stop"
 										? "border border-border bg-secondary text-foreground hover:bg-accent"
 										: "bg-primary text-primary-foreground",
