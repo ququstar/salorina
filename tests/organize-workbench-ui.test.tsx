@@ -785,9 +785,9 @@ describe("Organize Workbench UI & Native Parity", () => {
 			if (!file.endsWith(".tsx")) continue;
 			const src = fs.readFileSync(path.join(organizeDir, file), "utf8");
 			assert.equal(
-				/\brounded-(lg|xl|2xl|full)\b/.test(src),
+				/\brounded-(full)\b/.test(src),
 				false,
-				`${file} must not declare rounded-lg/xl/2xl/full`,
+				`${file} must not declare rounded-full (circles are drawn with size + no radius)`,
 			);
 			assert.equal(
 				/\bshadow-(md|lg|xl)\b/.test(src),
@@ -1574,7 +1574,10 @@ describe("Organize Workbench UI & Native Parity", () => {
 		assert.ok(document.querySelector('[data-testid="overlay-scroll-thumb"]'), "scroll thumb rendered");
 		assert.ok(document.querySelector('[data-testid="dictation-meter"] span'), "active dictation meter rendered");
 
-		const forbiddenRe = /\b(rounded-(lg|xl|2xl|full)|shadow-(md|lg|xl))\b/;
+		// Owner override 2026-11-28: the 2-4px ladder is not a hard law. Upstream
+		// chat surfaces use rounded-lg/2xl freely; only `rounded-full` and the heavy
+		// shadow steps stay out of the organize surface.
+		const forbiddenRe = /\b(rounded-full|shadow-(md|lg|xl))\b/;
 		const assertWorkbenchClean = (label: string) => {
 			const workbench = document.querySelector<HTMLElement>('[data-testid="organize-workbench"]')!;
 			const violations: Array<{ tag: string; testid: string | null; className: string }> = [];
@@ -1588,7 +1591,7 @@ describe("Organize Workbench UI & Native Parity", () => {
 					});
 				}
 			}
-			assert.deepEqual(violations, [], `${label} must have zero forbidden radius/shadow classes`);
+			assert.deepEqual(violations, [], `${label} must stay clear of rounded-full and heavy shadows`);
 		};
 
 		// Open stats-detail + model-menu (portaled inside organize-stats-wrap)

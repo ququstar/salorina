@@ -547,7 +547,7 @@ export function MaterialStage({
 						}
 					}}
 					className={cn(
-						"group relative flex cursor-pointer flex-col gap-1.5 rounded-sm border p-3 text-left",
+						"group relative flex cursor-pointer flex-col gap-1.5 rounded-lg border p-3 text-left",
 						"transition-[background-color,border-color,box-shadow] duration-200 ease-out",
 						isHovered && !isFocused && "shadow-sm",
 						isFocused
@@ -1007,7 +1007,7 @@ export function MaterialStage({
 					</div>
 
 					{/* Staged materials chip tray (strictly <= 3 buttons) */}
-					<div data-testid="organize-staged-chips" className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-[3px] border border-border/70 bg-card px-2 py-1.5">
+					<div data-testid="organize-staged-chips" className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2 py-1.5">
 						{selectedMaterials.length === 0 ? (
 							<span className="font-ui text-[11px] text-muted-foreground/70">
 								{zh ? "点选上方任意摘要/演示，或直接写下整理目标" : "Click cards above or type a goal below"}
@@ -1052,7 +1052,7 @@ export function MaterialStage({
 					</div>
 
 					{/* Master prompt + Dictation + Primary Action (<= 2 buttons in action row) */}
-					<div className="flex flex-col gap-1.5 rounded-[3px] border border-border/70 bg-card px-2 py-1.5">
+					<div className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-card px-2 py-1.5">
 						<textarea
 							ref={masterTextareaRef}
 							data-testid="organize-master-input"
