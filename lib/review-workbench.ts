@@ -125,8 +125,13 @@ export function buildReviewMaterialTree(input: {
 	const courseId = input.courseId?.trim() || null;
 
 	// 1. Assets → split into notes (brief / note / card / etc.) vs visuals (demo / figure / image)
+	// COURSE SCOPE (owner decision 2026-11-28): "本课的前置材料" must really mean
+	// this course. Assets that carry no courseId are NOT inherited, and with no
+	// courseId at all the section stays empty instead of degrading into the whole
+	// library (`/api/chats` returns every session on the machine, and the dev DB
+	// alone has 172 of them).
 	const filteredAssets = [...input.assets]
-		.filter((a) => !courseId || !a.courseId || a.courseId === courseId)
+		.filter((a) => Boolean(courseId) && a.courseId === courseId)
 		.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
 	for (const asset of filteredAssets) {
@@ -150,7 +155,7 @@ export function buildReviewMaterialTree(input: {
 
 	// 2. Prior lessons in the same course (excluding current review session)
 	const filteredChats = [...input.chats]
-		.filter((c) => c.id !== input.currentChatId && (!courseId || c.courseId === courseId))
+		.filter((c) => c.id !== input.currentChatId && Boolean(courseId) && c.courseId === courseId)
 		.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
 		.slice(0, 24);
 
