@@ -458,6 +458,14 @@ function SessionsSidebar({
 	/** Owner ask (2026-11-28): ONE create button, type in a second level, and the
 	 *  last course target remembered so the next session can go straight there. */
 	const [createOpen, setCreateOpen] = useState(false);
+	const [demoOn, setDemoOn] = useState(false);
+	useEffect(() => {
+		try {
+			setDemoOn(window.localStorage.getItem("lh.organize.demo") === "1");
+		} catch {
+			setDemoOn(false);
+		}
+	}, []);
 	const [lastCourseId, setLastCourseId] = useState<string | null>(null);
 	useEffect(() => {
 		setLastCourseId(window.localStorage.getItem(LAST_COURSE_KEY));
@@ -1022,6 +1030,29 @@ function SessionsSidebar({
 						<kbd className="shrink-0 font-mono text-[10px] tracking-normal text-muted-foreground/70">
 							{formatBinding(bindingForAction("command-palette"))}
 						</kbd>
+					</button>
+					<button
+						type="button"
+						data-testid="demo-mode-toggle"
+						aria-pressed={demoOn}
+						title={t("nav.demoHint")}
+						onClick={() => {
+						const next = !demoOn;
+							try {
+								window.localStorage.setItem("lh.organize.demo", next ? "1" : "0");
+							} catch {
+								// storage is optional; the event below still syncs open docks
+							}
+							setDemoOn(next);
+							window.dispatchEvent(new Event("lh:demo-changed"));
+						}}
+						className={cn(
+							"lh-label-zh-auto flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider transition-colors",
+							demoOn ? "text-primary hover:bg-accent" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+						)}
+					>
+						<span className="size-1.5 shrink-0 rounded-full bg-current opacity-70" />
+						<span className="min-w-0 truncate">{t("nav.demoMode")}</span>
 					</button>
 				</PluginSidebarActions>
 
