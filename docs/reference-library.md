@@ -63,7 +63,7 @@ hero-parallax      macbook-scroll     tracing-beam           wavy-background
 ## 4. 本产品的动效口径（和上面的库对应）
 
 - **内容出现**：WAAPI 错峰（已在 `chart` 的 `reveal` 里），不用循环位移
-- **面板/卡片位移**：`motion` 的 `layout` + 弹簧，不手写 `cubic-bezier`
+- **面板/卡片位移**：`motion` 的 `layout` + 弹簧（如命令面板 `components/command-palette.tsx` 使用 `STUDY_SPRING`，遵守 `useReducedMotion`），不手写 `cubic-bezier`
 - **线条/构造**：anime `src/svg/drawable.js` 的 `strokeDasharray` 机制
 - **触控/编辑区**：`Element.animate` 的时长上限 0.42s，错峰 0.14s（`chart` 的 house timing）
 - **三维**：只在「三维本身是知识点」时启用；渲染舞台的观感由 `plugins/surface3d/src/look.ts` 单独负责

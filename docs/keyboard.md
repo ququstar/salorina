@@ -8,9 +8,10 @@ in-app cheat sheet. See [Getting started](getting-started.md) for setup.
 
 | Action | Binding |
 |---|---|
+| Command palette | Mod+K |
 | Toggle dictation | Mod+D |
 | Open settings | Mod+, |
-| Model selector | Mod+K |
+| Model selector | Mod+Shift+K |
 | Cycle thinking level | Shift+Tab |
 | Toggle sessions sidebar | Mod+B |
 | Search sessions | Mod+Shift+F |
