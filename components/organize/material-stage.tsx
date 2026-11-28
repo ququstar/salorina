@@ -985,7 +985,7 @@ export function MaterialStage({
 							if (!primaryDictation.blocked && !compacting) primaryDictation.toggle();
 						}
 					}}
-					className="pointer-events-auto flex w-full max-w-3xl flex-col gap-1.5 rounded-sm border border-border/70 bg-card/70 px-2.5 py-2 shadow-sm"
+					className="pointer-events-auto flex w-full max-w-3xl flex-col gap-1.5 rounded-sm border border-border bg-card px-2.5 py-2 shadow-sm"
 				>
 					{/* Header row: staged count + collapse button (1 button) */}
 					<div className="flex items-center justify-between gap-2">
@@ -999,10 +999,9 @@ export function MaterialStage({
 							data-testid="organize-master-collapse"
 							onClick={handleCollapseMaster}
 							aria-label={zh ? "收起整理台" : "Collapse organize dock"}
-							className="flex size-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							className="flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 						>
-							<span>{zh ? "收起" : "Collapse"}</span>
-							<ChevronDownIcon className="size-3" />
+							<ChevronDownIcon className="size-3.5" />
 						</button>
 					</div>
 
