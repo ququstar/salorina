@@ -152,6 +152,11 @@ export function SynthesisStudio({
 	useDictationTarget(appendDraftDictation, masked);
 	useDictationTarget(appendFollowUpDictation, !masked);
 
+	/** Owner rule 2026-11-28: the compare stage must not open on an empty teacher
+	 *  slot — unlocking with the model still writing (or failed) drops the learner
+	 *  into a blank comparison. */
+	const teacherReady = Boolean(teacherDraft.trim());
+
 	const submitUnlock = async (alsoAskDiff: boolean, allowEmpty = false) => {
 		if (submittingUnlockRef.current || compacting) return;
 		submittingUnlockRef.current = true;
@@ -259,11 +264,17 @@ export function SynthesisStudio({
 											? "老师草稿已就绪（已锁在幕后）。提交你的几句要点后立即解锁对照。"
 											: "Teacher draft is ready behind the veil. Submit your notes to unlock comparison."
 										: zh
-											? "先基于选中的素材写下 2–5 句自己的核心脉络，提交后进入对照修改。"
-											: "Write 2–5 lines of your own synthesis from the staged materials to unlock comparison."}
+											? "老师稿还没回来（还在排队或那次生成失败了）。先把你的脉络写上；稿到位后下方的「解锁对照」才会亮。"
+											: "The teacher draft has not arrived yet (queued or the turn failed). Write your own notes meanwhile; Unlock & Compare lights up once it lands."}
 							</p>
 						</div>
 					</div>
+
+					<p className="font-ui text-[11px] text-muted-foreground/70">
+						{zh
+							? "想加材料：点上方「← 选材」回去挑（已选的材料会保留），再重新发起整理。"
+							: "To add material: go back with 「← 选材」 — what you staged is kept — then start organizing again."}
+					</p>
 
 					{selectedMaterials.length > 0 && (
 						<div className="flex flex-wrap gap-1.5 border-y border-border/60 py-2.5">
@@ -337,7 +348,7 @@ export function SynthesisStudio({
 									<button
 										type="button"
 										data-testid="organize-skip-veil-btn"
-										disabled={compacting}
+										disabled={compacting || !teacherReady}
 										onClick={() => void submitUnlock(false, true)}
 										className="cursor-pointer rounded-sm px-2 py-1 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
 									>
@@ -359,7 +370,7 @@ export function SynthesisStudio({
 									<button
 										type="button"
 										data-testid="organize-unlock-btn"
-										disabled={compacting}
+										disabled={compacting || !teacherReady}
 										onClick={() => void submitUnlock(false)}
 										className="flex cursor-pointer items-center gap-1.5 rounded-sm border border-border bg-background px-3 py-1.5 font-ui text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
 									>
@@ -369,7 +380,7 @@ export function SynthesisStudio({
 									<button
 										type="button"
 										data-testid="organize-unlock-diff-btn"
-										disabled={busy || compacting}
+										disabled={busy || compacting || !teacherReady}
 										onClick={() => void submitUnlock(true)}
 										className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-primary px-3.5 py-1.5 font-ui text-xs font-medium text-primary-foreground transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
 									>

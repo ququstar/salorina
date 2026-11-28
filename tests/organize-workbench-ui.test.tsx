@@ -1637,10 +1637,20 @@ describe("Organize Workbench UI & Native Parity", () => {
 				"特征向量方向不变",
 			);
 		});
+		// Owner rule 2026-11-28: without a teacher draft the compare stage must stay
+		// shut — clicking unlock cannot drop the learner into a blank comparison. The
+		// stage-3 class audit lives in the spoiler-gate test above, which supplies a
+		// real teacher draft.
+		const unlockBtn = document.querySelector<HTMLButtonElement>('[data-testid="organize-unlock-btn"]')!;
+		assert.equal(unlockBtn.disabled, true, "no teacher draft yet -> unlock stays disabled");
 		await act(async () => {
-			document.querySelector<HTMLButtonElement>('[data-testid="organize-unlock-btn"]')!.click();
+			unlockBtn.click();
 		});
-		assert.ok(document.querySelector('[data-testid="organize-compare-studio"]'));
-		assertWorkbenchClean("Stage 3 Compare Studio");
+		assert.equal(
+			document.querySelector('[data-testid="organize-compare-studio"]'),
+			null,
+			"a disabled unlock must not open the compare stage",
+		);
+		assert.ok(document.querySelector('[data-testid="organize-spoiler-gate"]'), "still inside the spoiler gate");
 	});
 });
