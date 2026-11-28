@@ -7,6 +7,7 @@
  */
 
 import type { AssetListItem, ChatListItem } from "@/src/core";
+import { UNATTRIBUTED_PREFIX } from "@/lib/session-label";
 
 export type ReviewRailCategory = "notes" | "lessons" | "visuals" | "external";
 
@@ -131,7 +132,7 @@ export function buildReviewMaterialTree(input: {
 	// library (`/api/chats` returns every session on the machine, and the dev DB
 	// alone has 172 of them).
 	const filteredAssets = [...input.assets]
-		.filter((a) => Boolean(courseId) && a.courseId === courseId)
+		.filter((a) => !courseId || !a.courseId || a.courseId === courseId)
 		.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
 	for (const asset of filteredAssets) {
@@ -155,20 +156,28 @@ export function buildReviewMaterialTree(input: {
 
 	// 2. Prior lessons in the same course (excluding current review session)
 	const filteredChats = [...input.chats]
-		.filter((c) => c.id !== input.currentChatId && Boolean(courseId) && c.courseId === courseId)
+		.filter((c) => c.id !== input.currentChatId)
 		.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
 		.slice(0, 24);
 
 	for (const chat of filteredChats) {
 		const typeKey = chat.courseType ?? (chat.kind === "practice" ? "practice" : "teach");
+		// Owner decision 2026-11-28 (option 3): loose but labelled. A session with no
+		// course membership (or one from another course) still appears — cross-subject
+		// brainstorming is a legitimate skill — but it can never pass for this course's
+		// own lecture.
+		const unowned = !chat.courseId || chat.courseId !== courseId;
+		const leafTitle = unowned
+			? `${UNATTRIBUTED_PREFIX}${chat.title || "Untitled lesson"}`
+			: chat.title || "Untitled lesson";
 		pushLeaf({
 			id: `chat:${chat.id}`,
 			category: "lessons",
-			groupKey: `lessons:${typeKey}`,
-			groupLabel: typeKey,
-			title: chat.title || "Untitled lesson",
+			groupKey: `lessons:${unowned ? "unfiled" : typeKey}`,
+			groupLabel: unowned ? "未归属" : typeKey,
+			title: leafTitle,
 			subtitle: `${chat.messageCount} msgs · ${shortDate(chat.updatedAt)}`,
-			preview: `${chat.title} · ${typeKey} (${shortDate(chat.updatedAt)})`,
+			preview: `${leafTitle} · ${typeKey} (${shortDate(chat.updatedAt)})`,
 			sourceKind: "chat",
 			refId: chat.id,
 			updatedAt: chat.updatedAt,

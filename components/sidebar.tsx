@@ -36,6 +36,7 @@ import { ThemeModeToggle } from "@/components/theme-mode-toggle";
 import { useFeatures } from "@/components/features-provider";
 import { getCourseModeSpec, getPresetSpec, ORDERED_COURSE_MODES } from "@/lib/course-modes";
 import { useLocale } from "@/lib/i18n/locale-context";
+import { sessionDisplayTitle } from "@/lib/session-label";
 import type { Locale, MessageKey } from "@/lib/i18n/messages";
 import { HostContentRootContext, HostRouteLifetimeProvider } from "@/components/host-content-root";
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
@@ -353,7 +354,7 @@ export function SessionRow({
 		>
 			<SessionStatus busy={chat.busy || chat.compacting} />
 			<span className="min-w-0 flex-1">
-				<span className={cn("block truncate", sidebarNameFont(compact))}>{chat.title}</span>
+				<span className={cn("block truncate", sidebarNameFont(compact))}>{sessionDisplayTitle(chat, locale !== "en")}</span>
 				{!compact && <span className="block text-xs text-muted-foreground">{sessionMeta(chat, locale)}</span>}
 			</span>
 			{/* The dumbbell rides the FAR RIGHT (owner round 6, 2026-10-05) —
