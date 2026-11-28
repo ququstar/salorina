@@ -428,7 +428,14 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 /** The three-way kind filter (practice sessions, owner 2026-10-04):
  *  Teaching / All / Practice — a client-side filter over the same
  *  snapshot, persisted in localStorage, defaulting to All. */
-export type SessionKindFilter = "teach" | "all" | "practice";
+/** Course-type filter for the session list. The fork grew from two modes to six,
+ *  so the band is built from `ORDERED_COURSE_MODES` instead of a hardcoded pair. */
+export type SessionTypeFilter = CourseType | "all";
+const SESSION_TYPE_FILTERS: readonly SessionTypeFilter[] = ["all", ...ORDERED_COURSE_MODES.map((m) => m.type)];
+/** The owning type of a session row: explicit courseType, else practice/teach. */
+function effectiveSessionType(c: { courseType?: CourseType; kind?: string }): CourseType {
+	return c.courseType ?? (c.kind === "practice" ? "practice" : "teach");
+}
 const KIND_FILTER_KEY = "lh:session-kind-filter";
 
 function SessionsSidebar({
@@ -448,13 +455,13 @@ function SessionsSidebar({
 	}, [chats, courses, onSnapshot]);
 	const [creatingCourse, setCreatingCourse] = useState(false);
 	const [query, setQuery] = useState("");
-	const [kindFilter, setKindFilter] = useState<SessionKindFilter>("all");
+	const [typeFilter, setTypeFilter] = useState<SessionTypeFilter>("all");
 	useEffect(() => {
 		const stored = window.localStorage.getItem(KIND_FILTER_KEY);
-		if (stored === "teach" || stored === "all" || stored === "practice") setKindFilter(stored);
+		if (stored && SESSION_TYPE_FILTERS.includes(stored as SessionTypeFilter)) setTypeFilter(stored as SessionTypeFilter);
 	}, []);
-	const setFilter = useCallback((f: SessionKindFilter) => {
-		setKindFilter(f);
+	const setFilter = useCallback((f: SessionTypeFilter) => {
+		setTypeFilter(f);
 		window.localStorage.setItem(KIND_FILTER_KEY, f);
 	}, []);
 	const pathname = usePathname();
@@ -498,9 +505,9 @@ function SessionsSidebar({
 	}, [searching, query, openFolders, setFolderOpen]);
 	const tree = useMemo(() => {
 		if (!chats) return null;
-		const include = kindFilter === "all" ? undefined : (c: ChatListItem) => (c.kind ?? "teach") === kindFilter;
+		const include = typeFilter === "all" ? undefined : (c: ChatListItem) => effectiveSessionType(c) === typeFilter;
 		return buildSessionTree(chats, organization, { query, include });
-	}, [chats, kindFilter, organization, query]);
+	}, [chats, typeFilter, organization, query]);
 	const rows = useMemo(() => tree && flattenSessionTree(tree, isFolderOpen), [tree, isFolderOpen]);
 	// The keyboard walk follows the visible session rows in tree order.
 	const shown = useMemo(() => rows?.flatMap((r) => r.type === "session" ? [r.session] : []) ?? null, [rows]);
@@ -904,8 +911,8 @@ function SessionsSidebar({
 		featuresMounted && features.courseLibrary && getPresetSpec(features.studyPreset).showCourseTree;
 	const activeChatId = pathname.startsWith("/chat/") && pathname !== "/chat/new" ? pathname.slice("/chat/".length) : null;
 	const kindFilteredChats = useMemo(
-		() => (kindFilter === "all" || !chats ? chats : chats.filter((c) => (c.kind ?? "teach") === kindFilter)),
-		[chats, kindFilter],
+		() => (typeFilter === "all" || !chats ? chats : chats.filter((c) => effectiveSessionType(c) === typeFilter)),
+		[chats, typeFilter],
 	);
 
 	return (
@@ -1090,21 +1097,21 @@ function SessionsSidebar({
 				    hatch on the right, mirroring the create-buttons above.
 				    Persisted client-side. */}
 				<div data-testid="session-kind-filter-band" className="pb-2">
-				<div className="mx-3 flex items-center gap-0.5 rounded-md border border-border/60 bg-background p-0.5" data-testid="session-kind-filter">
-					{(["teach", "practice", "all"] as const).map((f) => (
+				<div className="mx-3 flex flex-wrap items-center gap-0.5 rounded-md border border-border/60 bg-background p-0.5" data-testid="session-kind-filter">
+					{SESSION_TYPE_FILTERS.map((f) => (
 						<button
 							key={f}
 							type="button"
 							data-testid={`kind-filter-${f}`}
 							onClick={() => setFilter(f)}
 							className={cn(
-								"lh-label-zh-auto flex-1 rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider transition-colors",
-								kindFilter === f
+								"lh-label-zh-auto cursor-pointer rounded-sm px-1.5 py-1 text-[10px] uppercase tracking-wide transition-colors",
+								typeFilter === f
 									? "bg-accent text-foreground"
 									: "text-muted-foreground hover:text-foreground",
 							)}
 						>
-							{f === "teach" ? t("nav.filter.teach") : f === "all" ? t("nav.filter.all") : t("nav.filter.practice")}
+							{f === "all" ? t("nav.filter.all") : t(`courseType.${f}` as MessageKey)}
 						</button>
 					))}
 				</div>

@@ -9,8 +9,8 @@ const MESSAGES = {
 		"actions.rephrase": "换个角度",
 
 		// Class kinds (CourseType)
-		"courseType.teach": "讲新课",
-		"courseType.practice": "专项练",
+		"courseType.teach": "讲课",
+		"courseType.practice": "练习",
 		"courseType.feynman": "费曼",
 		"courseType.review": "复盘",
 		"courseType.organize": "整理",
@@ -24,7 +24,7 @@ const MESSAGES = {
 		"shelf.bookshelf": "书架",
 		"shelf.bookshelf.short": "书架",
 		"shelf.review-desk": "复习桌",
-		"shelf.review-desk.short": "复习",
+		"shelf.review-desk.short": "复习桌",
 
 		// Study desktop presets
 		"preset.label": "桌面",
@@ -70,7 +70,7 @@ const MESSAGES = {
 		// Sidebar & shell navigation
 		"nav.home": "首页",
 		"nav.newTeach": "新讲一课",
-		"nav.newPractice": "专项练习",
+		"nav.newPractice": "新建练习",
 		"nav.sessions": "会话列表",
 		"nav.commandPalette": "搜索…",
 		"nav.searchPlaceholder": "搜索…",
@@ -253,8 +253,8 @@ const MESSAGES = {
 		"home.summary.importedNotes": "{count} 份导入资料",
 		"home.empty.line1": "发起一节新课，开始学习吧。",
 		"home.empty.line2": "点回形针图标或直接拖入资料文件。",
-		"newSession.title.teach": "新讲一课",
-		"newSession.title.practice": "新专项练习",
+		"newSession.title.teach": "新建讲课",
+		"newSession.title.practice": "新建练习",
 		"newSession.desc.teach": "老师会先摸底你已经掌握的部分，再按你的节奏展开讲解。",
 		"newSession.desc.practice": "从知识图谱勾选知识点、描述你想练的内容，或直接贴上自己的题目。",
 		"composer.placeholder": "提问、作答，或随时调整讲课节奏…",
@@ -571,7 +571,7 @@ const MESSAGES = {
 		"shelf.bookshelf": "Bookshelf",
 		"shelf.bookshelf.short": "Shelf",
 		"shelf.review-desk": "Review Desk",
-		"shelf.review-desk.short": "Review",
+		"shelf.review-desk.short": "Desk",
 
 		// Study desktop presets
 		"preset.label": "Desktop",
@@ -617,7 +617,7 @@ const MESSAGES = {
 		// Sidebar & shell navigation
 		"nav.home": "Home",
 		"nav.newTeach": "Teaching",
-		"nav.newPractice": "Practice",
+		"nav.newPractice": "New practice",
 		"nav.sessions": "Sessions",
 		"nav.commandPalette": "Search…",
 		"nav.searchPlaceholder": "Search…",
