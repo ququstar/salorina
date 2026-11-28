@@ -48,10 +48,10 @@ export function toSideOrganizeDictation(
 }
 
 /**
- * Editorial wrapper around native `<DictationBar>` for Organize surfaces:
+ * Wrapper around native `<DictationBar>` for Organize surfaces. It does NOT opt
  * preserves authentic mic toggle, live RMS meter, `/api/stt/health` probing,
  * keyless Settings deep-link, `⌘D`, and `Esc`, while opting into `DictationBar`'s
- * native `editorial` 2–4px radius and matte `shadow-sm` craft mode.
+ * into the compact `editorial` pill: the dock is wide, so the native full-width bar\n * (the same long strip the chat composer uses) is the intended look.
  */
 export function OrganizeDictationBar({
 	dictation,

@@ -1007,7 +1007,7 @@ export function MaterialStage({
 					</div>
 
 					{/* Staged materials chip tray (strictly <= 3 buttons) */}
-					<div data-testid="organize-staged-chips" className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-sm border border-border/70 bg-card px-2 py-1.5">
+					<div data-testid="organize-staged-chips" className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-[3px] border border-border/70 bg-card px-2 py-1.5">
 						{selectedMaterials.length === 0 ? (
 							<span className="font-ui text-[11px] text-muted-foreground/70">
 								{zh ? "点选上方任意摘要/演示，或直接写下整理目标" : "Click cards above or type a goal below"}
@@ -1052,7 +1052,7 @@ export function MaterialStage({
 					</div>
 
 					{/* Master prompt + Dictation + Primary Action (<= 2 buttons in action row) */}
-					<div className="flex flex-col gap-1.5 rounded-sm border border-border/70 bg-card px-2 py-1.5">
+					<div className="flex flex-col gap-1.5 rounded-[3px] border border-border/70 bg-card px-2 py-1.5">
 						<textarea
 							ref={masterTextareaRef}
 							data-testid="organize-master-input"
@@ -1086,7 +1086,8 @@ export function MaterialStage({
 							}
 							className="field-sizing-content lh-input max-h-40 min-h-[36px] w-full resize-none border-0 bg-transparent px-1 py-1 text-foreground outline-none placeholder:text-muted-foreground/60"
 						/>
-						<div className="flex items-center justify-between gap-2">
+						<div className="flex items-center gap-2">
+							<div className="min-w-0 flex-1">
 							{primaryDictation ? (
 								<OrganizeDictationBar
 									dictation={primaryDictation}
@@ -1097,6 +1098,7 @@ export function MaterialStage({
 									{zh ? "↵ 发起 · ⇧↵ 换行" : "↵ start · ⇧↵ newline"}
 								</span>
 							)}
+							</div>
 							<button
 								type="button"
 								data-testid="organize-start-btn"

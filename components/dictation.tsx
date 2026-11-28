@@ -904,7 +904,7 @@ export function DictationBar({ dictation, disabled = false, editorial = false }:
 					data-testid="dictation-toggle"
 					className={
 						editorial
-							? `flex h-7 w-auto items-center justify-center gap-1.5 rounded-sm border border-border/70 bg-card/80 px-2.5 text-xs shadow-sm transition-colors ${
+							? `flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-border/70 bg-card/80 px-2.5 text-xs shadow-sm transition-colors ${
 									localUnavailable
 										? "cursor-pointer text-muted-foreground/45 hover:border-border/70"
 										: "text-muted-foreground/70 hover:border-border hover:text-muted-foreground"
