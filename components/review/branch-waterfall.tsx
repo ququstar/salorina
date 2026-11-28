@@ -50,11 +50,21 @@ export function BranchWaterfallRail({
 	const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
 	const [hoveredLeaf, setHoveredLeaf] = useState<ReviewMaterialLeaf | null>(null);
 	const [lockedPreviewLeaf, setLockedPreviewLeaf] = useState<ReviewMaterialLeaf | null>(null);
+	const [previewTop, setPreviewTop] = useState(0);
 	const [placement, setPlacement] = useState<{ top: number; left: number; previewSide: "right" | "left" } | null>(null);
 
 	const triggerRefs = useRef<Partial<Record<ReviewRailCategory, HTMLButtonElement | null>>>({});
 	const panelRef = useRef<HTMLDivElement>(null);
 	const hoverTimerRef = useRef<number | null>(null);
+
+	const measurePreviewTop = (rowEl: HTMLElement | null) => {
+		if (!rowEl || !panelRef.current) return;
+		const rowRect = rowEl.getBoundingClientRect();
+		const panelRect = panelRef.current.getBoundingClientRect();
+		const raw = rowRect.top - panelRect.top;
+		const maxTop = Math.max(0, panelRect.height - 150);
+		setPreviewTop(Math.round(Math.min(Math.max(0, raw), maxTop)));
+	};
 
 	const clearHoverTimer = () => {
 		if (hoverTimerRef.current !== null) {
@@ -296,9 +306,11 @@ export function BranchWaterfallRail({
 																		e.dataTransfer.effectAllowed = "copy";
 																		onDragStartLeaf?.(leaf);
 																	}}
-																	onMouseEnter={() => {
+																	onMouseEnter={(e) => {
+																		const rowEl = e.currentTarget;
 																		clearHoverTimer();
 																		hoverTimerRef.current = window.setTimeout(() => {
+																			measurePreviewTop(rowEl);
 																			setHoveredLeaf(leaf);
 																		}, 140);
 																	}}
@@ -351,7 +363,10 @@ export function BranchWaterfallRail({
 																	<GripVerticalIcon className="size-3 shrink-0 cursor-grab opacity-40 group-hover:opacity-80" />
 																	<button
 																		type="button"
-																		onClick={() => setLockedPreviewLeaf((cur) => (cur?.id === leaf.id ? null : leaf))}
+																		onClick={(e) => {
+																			measurePreviewTop(e.currentTarget.closest("[data-testid='waterfall-leaf']") as HTMLElement | null);
+																			setLockedPreviewLeaf((cur) => (cur?.id === leaf.id ? null : leaf));
+																		}}
 																		onDoubleClick={() => {
 																			onOpenLeaf(leaf);
 																			closePanel();
@@ -369,7 +384,7 @@ export function BranchWaterfallRail({
 																			onOpenLeaf(leaf);
 																			closePanel();
 																		}}
-																		className="shrink-0 cursor-pointer rounded-[2px] border border-border/70 px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:border-foreground/60 hover:text-foreground"
+																		className="shrink-0 cursor-pointer rounded-[2px] px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-accent/80 hover:text-foreground"
 																	>
 																		{t("reviewDesk.rail.openOnDesk")}
 																	</button>
@@ -390,12 +405,13 @@ export function BranchWaterfallRail({
 							<div
 								data-testid="waterfall-preview-card"
 								style={{
+									top: previewTop,
 									width: PREVIEW_WIDTH,
 									...(placement.previewSide === "right"
 										? { left: PANEL_WIDTH + 8 }
 										: { right: PANEL_WIDTH + 8 }),
 								}}
-								className="absolute top-0 flex flex-col gap-2 rounded-[4px] border border-border bg-popover p-3 text-xs text-popover-foreground shadow-lg"
+								className="absolute flex flex-col gap-2 rounded-[4px] border border-border bg-popover p-3 text-xs text-popover-foreground shadow-lg"
 							>
 								<div className="flex items-start justify-between gap-2">
 									<div className="min-w-0">
