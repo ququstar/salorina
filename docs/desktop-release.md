@@ -138,3 +138,15 @@ Packaged apps check at startup and every 24 hours by default, download automatic
 Sources: [`electron/main.cjs`](../electron/main.cjs), [`preload.cjs`](../electron/preload.cjs), [`update-settings.tsx`](../components/settings/update-settings.tsx).
 
 After stable publication, [`notify-website.yml`](../.github/workflows/notify-website.yml) dispatches the tag to the website using `WEBSITE_DISPATCH_TOKEN`. Drafts/prereleases do not trigger it. HTTP 204 means the website update was queued, not deployed or publicly verified.
+
+## 本机默认路径（打包脚本）
+
+`scripts/prepare-stt-payload.mjs` 在没有参数时会退回到本机的 sherpa 模型目录。
+别的机器打包请显式指定，别依赖那个默认值：
+
+```powershell
+npm run desktop:dist:win -- --model=<sherpa 模型目录>   # 或
+$env:LH_STT_MODEL_SOURCE = '<sherpa 模型目录>'; npm run desktop:dist:win
+```
+
+`src/stt-bridge/test-client.mjs` 同理：`--dir=` 或 `LH_STT_TEST_WAVS`。

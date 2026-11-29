@@ -1,7 +1,7 @@
 /**
  * stt-bridge (Node) — the fork's offline dictation service, no Python.
  *
- * Why this exists: the Python bridge (D:\PatchKit\tools\stt-bridge) proved the
+ * Why this exists: an earlier Python bridge proved the
  * shape works but required a system Python plus a 460 MB CTranslate2 model —
  * fine on this machine, impossible to ship. sherpa-onnx ships prebuilt
  * binaries as npm packages and loads an ONNX model directly, so the whole
@@ -44,7 +44,7 @@ const RMS_GATE = 0.007; // below this it is silence (int16 normalized)
 
 const PORT = Number(process.env.LH_STT_PORT ?? 47811);
 const HOST = process.env.LH_STT_HOST ?? "127.0.0.1";
-// Whisper's own prompt: small models hear "盐灯" as "顏登" without it.
+// Whisper's own prompt: small models mis-hear some names without it.
 const PROMPT = process.env.LH_WHISPER_PROMPT ?? "";
 
 function log(msg) {

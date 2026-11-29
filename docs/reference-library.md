@@ -3,7 +3,7 @@
 这份文档回答两个问题：**本机 / 本仓库能用哪些动效能力**，**哪些被禁止以及谁在拦**。
 判断留给人，路径和判据留在这里。
 
-> 主机上的完整台账（含抓取快照、体积统计）在 `D:\PatchKit\work\design\refs\INDEX.md`；
+> 主机上的完整台账（含抓取快照、体积统计）在 `<本机参考库>/refs\INDEX.md`；
 > 本页是它的仓库内副本，路径写成相对或标注「本机」，方便换机器阅读。
 
 ## 1. 仓库内已可用（零新增体积）
@@ -35,18 +35,18 @@ hero-parallax      macbook-scroll     tracing-beam           wavy-background
 
 | 路径（本机） | 版本 | 能读到哪一层 | 克制度 |
 | --- | --- | --- | --- |
-| `D:\PatchKit\work\design\refs\src\anime` | animejs **4.5.0** | 完整源码；`src/svg/drawable.js` / `morphto.js` / `motionpath.js` + examples | ★★★★★ 机制层 |
-| `D:\PatchKit\work\design\refs\src\react-bits` | `0.0.0`（dev） | 组件级实现 | ★★★ 偏花哨，作上限 |
-| `D:\PatchKit\work\design\refs\cache\2026-11-07\aceternity-src` | 快照 | 组件源码 | ★★ 多数夸张 |
-| `D:\PatchKit\work\design\refs\cache\2026-11-07\*.html` | 快照 | 视觉样本（animejs / motionsites / showreel / uiverse） | ★★★ 观察用 |
+| `<本机参考库>/refs\src\anime` | animejs **4.5.0** | 完整源码；`src/svg/drawable.js` / `morphto.js` / `motionpath.js` + examples | ★★★★★ 机制层 |
+| `<本机参考库>/refs\src\react-bits` | `0.0.0`（dev） | 组件级实现 | ★★★ 偏花哨，作上限 |
+| `<本机参考库>/refs\cache\2026-11-07\aceternity-src` | 快照 | 组件源码 | ★★ 多数夸张 |
+| `<本机参考库>/refs\cache\2026-11-07\*.html` | 快照 | 视觉样本（animejs / motionsites / showreel / uiverse） | ★★★ 观察用 |
 
-### 3.2 已拆到机制层的零件（`C:\Users\hp\.memory\labs\research\parts\interface\`，33 条）
+### 3.2 已拆到机制层的零件（`<本机研究库>/labs/research/parts/interface/`，33 条）
 
 - **克制档**（可直接进产品）：`floating-dock` `card-hover-effect` `animated-tooltip` `moving-border` `text-flipping-board` `timeline` `decoration-tier` `radius-system` `icon-language` `motion-playback-controller` `wobble-card`
 - **中档**（一处一次，别叠加）：`apple-cards-carousel` `infinite-moving-cards` `hero-highlight` `image-generation-loader` `3d-pin` `3d-card-effect` `liquid-glass` `parallax-scroll` `parallax-scroll-second`
 - **夸张档**（只做上限参照）：见第 2 节名单
 
-### 3.3 专题研究（`D:\PatchKit\work\design\research\`，全部追到 `文件:行号`）
+### 3.3 专题研究（`<本机参考库>/research\`，全部追到 `文件:行号`）
 
 | 文件 | 专题 | 一句话 |
 | --- | --- | --- |
@@ -72,6 +72,6 @@ hero-parallax      macbook-scroll     tracing-beam           wavy-background
 
 | 缺什么 | 现状 |
 | --- | --- |
-| `TECHNIQUES.md`（45 条带行号配方） | 本机 `D:\Colorina`、`D:\PatchKit`、`C:\Users\hp`（深 4 层）均无 |
+| `TECHNIQUES.md`（45 条带行号配方） | 本机三个常用根目录（深 4 层）均无 |
 | GSAP / Lottie | 无本地副本 |
 | `react-bits` 发布版 | 只有 dev 仓库 `0.0.0` |

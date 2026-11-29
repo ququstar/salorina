@@ -8,7 +8,7 @@
  *
  * Why a name list and not a style rule: these components are recognisable by
  * name alone, and a visual judgment cannot be automated honestly. The list and
- * its rationale live in D:\PatchKit\work\design\refs\INDEX.md (「动效可用性台账」).
+ * its rationale live in <本机参考库>/refs/INDEX.md (「动效可用性台账」).
  * Adding a name there and here is the only way to widen the ban — deliberately
  * manual, so it cannot drift.
  */

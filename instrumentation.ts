@@ -2,9 +2,9 @@
  * Plugins use the documented per-server initialization hook. A plugin failure
  * must not prevent access to existing learning data or teaching/practice.
  *
- * 2026-11-24 盐灯：server 每次启动先装配一次自我层（SELF.md 的活体块）。
- * 之前靠人手跑 self-all.mjs —— 忘了就旧五天，注入里读到的「我」比库里的旧。
- * 装配失败不阻塞启动：学习壳不该因为记忆装配坏了就打不开。
+ * A deployment may register an optional personal layer that is assembled from derived
+ * state on every server start; a stale copy is worse than none. Assembly is best-effort
+ * by design — a broken add-on must never keep the learning shell from opening.
  */
 export async function register() {
 	if (process.env.NEXT_RUNTIME === "nodejs") {

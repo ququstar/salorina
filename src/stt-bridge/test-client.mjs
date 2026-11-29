@@ -16,7 +16,9 @@ const port = portIndex !== -1 ? process.argv[portIndex + 1] : (process.env.STT_P
 const positional = process.argv.slice(2).filter((a, i, all) => !a.startsWith("--") && all[i - 1] !== "--port");
 const explicitWav = positional.find((a) => a.endsWith(".wav"));
 
-const DEFAULT_DIR = "D:\\PatchKit\\tools\\stt-bridge\\models-sherpa\\sherpa-onnx-whisper-base\\test_wavs";
+// Local dev helper: pass --dir=… or set LH_STT_TEST_WAVS; the fallback is this
+// machine's sherpa model folder.
+const DEFAULT_DIR = process.env.LH_STT_TEST_WAVS?.trim() || "D:\\PatchKit\\tools\\stt-bridge\\models-sherpa\\sherpa-onnx-whisper-base\\test_wavs";
 const wavPath =
 	explicitWav ?? path.join(DEFAULT_DIR, readdirSync(DEFAULT_DIR).find((f) => f.endsWith(".wav")));
 
