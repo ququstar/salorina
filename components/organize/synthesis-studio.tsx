@@ -356,14 +356,6 @@ const followUpInputRef = useRef(followUpInput);
 						</p>
 					) : null}
 
-					{state.voidedDraft ? (
-						<p data-testid="organize-voided-note" className="rounded-[3px] border border-border/70 bg-background px-2 py-1 font-ui text-[11px] text-muted-foreground">
-							{zh
-								? "上一版已作废（材料换过），这一版按新的材料重来——老师会重写一遍。"
-								: "The previous draft is void (materials changed). This version starts over and the teacher writes again."}
-						</p>
-					) : null}
-
 					{selectedMaterials.length > 0 && (
 						<div className="flex flex-wrap gap-1.5 border-y border-border/60 py-2.5">
 							{selectedMaterials.map((m) => (

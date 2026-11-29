@@ -373,9 +373,6 @@ export function OrganizeWorkbench({
 			setState((prev) => ({
 				...prev,
 				stage: "selecting",
-				// A version that already had a teacher draft (or a revealed comparison)
-				// becomes obsolete the moment the materials change.
-				voidedDraft: prev.voidedDraft || prev.teacherRevealed || prev.startedAtIndex > 0,
 			}));
 		}
 	}, [dictation, busy]);
