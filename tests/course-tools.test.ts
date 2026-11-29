@@ -8,8 +8,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { disabledCourseMoves, trimForCourseType } from "../src/agent/tools.ts";
-import { courseMoveRulesText } from "../src/agent/course-strategy.ts";
+import { trimForCourseType } from "../src/agent/tools.ts";
+import { courseSwitchText } from "../src/agent/course-strategy.ts";
+import { courseSwitchFrom, forgetCourseSwitchState } from "../src/server/course-switch.ts";
 
 /** A stand-in registry with every name the trims care about. */
 function registry(): Record<string, AgentTool<any>> {
@@ -120,36 +121,27 @@ describe("trimForCourseType", () => {
 	});
 });
 
-describe("course-switch prompt appendix", () => {
-	it("names the lesson kind and the moves that are gone, generated from the trim", () => {
-		const organizeText = courseMoveRulesText("organize", disabledCourseMoves("organize"));
-		assert.match(organizeText, /整理 \(organize\)/);
-		assert.match(organizeText, /ask_user_question/);
-		assert.match(organizeText, /multiple-choice question cards/);
-		assert.match(organizeText, /teach_back/, "the retell dock is gone here too");
-		assert.doesNotMatch(organizeText, /All teaching moves are available/);
-
-		// teach keeps the quizzing moves but still owns neither handover dock.
-		const teachText = courseMoveRulesText("teach", disabledCourseMoves("teach"));
-		assert.match(teachText, /讲课 \(teach\)/);
-		assert.match(teachText, /review_deck/);
-		assert.match(teachText, /teach_back/);
-		assert.doesNotMatch(teachText, /quiz/, "teach may quiz");
-		// The "everything is available" branch is reachable when nothing is trimmed.
-		assert.match(courseMoveRulesText("teach", []), /All teaching moves are available/);
+describe("lesson-kind switch notice", () => {
+	it("says one sentence, and only when the kind actually changed", () => {
+		assert.equal(courseSwitchText("organize", "organize"), "");
+		assert.equal(courseSwitchText(undefined, "organize"), "");
+		assert.equal(courseSwitchText("organize", undefined), "");
+		const line = courseSwitchText("feynman", "organize");
+		assert.match(line, /课型已切换/);
+		assert.match(line, /费曼复述 \(feynman\)/);
+		assert.match(line, /整理 \(organize\)/);
+		// No "missing moves" list: a disabled tool's definition never reaches the
+		// model, so listing it would be paying tokens for something it cannot call.
+		assert.doesNotMatch(line, /ask_user_question|quiz|review_deck|teach_back/);
 	});
 
-	it("tells the model the current kind wins over earlier turns", () => {
-		const text = courseMoveRulesText("feynman", disabledCourseMoves("feynman"));
-		assert.match(text, /started under another kind/i);
-		assert.match(text, /THIS block is the current truth/);
-		assert.match(text, /quiz/);
-		assert.match(text, /explain/);
-		assert.doesNotMatch(text, /teach_back"/, "feynman keeps the retell dock");
-	});
-
-	it("says nothing when the session has no lesson kind", () => {
-		assert.equal(courseMoveRulesText(undefined, []), "");
-		assert.deepEqual(disabledCourseMoves(undefined), []);
+	it("remembers the previous kind per chat and reports the switch once", () => {
+		forgetCourseSwitchState();
+		assert.equal(courseSwitchFrom("c1", "teach"), undefined, "first turn establishes the baseline");
+		assert.equal(courseSwitchFrom("c1", "teach"), undefined, "no switch, no note");
+		assert.equal(courseSwitchFrom("c1", "organize"), "teach", "the switch is reported");
+		assert.equal(courseSwitchFrom("c1", "organize"), undefined, "and only once");
+		assert.equal(courseSwitchFrom("c2", "review"), undefined, "another chat has its own baseline");
+		assert.equal(courseSwitchFrom("c1", "review"), "organize");
 	});
 });

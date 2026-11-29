@@ -6,13 +6,12 @@ import type { Usage } from "@earendil-works/pi-ai";
 import { PATHS } from "../../config.ts";
 import { APP_IDENTITY, piEngineFor, type PiEngine } from "./models.ts";
 import { effectivePromptSegments } from "./prompt-segments.ts";
-import { courseMoveRulesText, courseStrategyText } from "./course-strategy.ts";
+import { courseStrategyText, courseSwitchText } from "./course-strategy.ts";
 import type { CourseType } from "../core/courses.ts";
 import {
 	askUserQuestionTool,
 	createProberTools,
 	createTeacherTools,
-	disabledCourseMoves,
 	type ProbeDoneContext,
 	type ProberToolContext,
 	type TeacherToolContext,
@@ -119,6 +118,9 @@ export interface AgentBuildOptions {
 	 *  lesson's stance to the composed instructions. Absent/teach/practice =
 	 *  no appendix (they ARE the base behaviour). */
 	courseType?: CourseType;
+	/** The lesson kind this chat ran under last turn, when it changed (see
+	 *  server/course-switch.ts). Drives a single "kind switched" sentence. */
+	courseSwitchedFrom?: CourseType;
 	/** Optional prior-section summary within the same course (salt fork,
 	 *  controlled by features.sessionContinuity). */
 	courseContinuity?: string;
@@ -236,10 +238,10 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 	// kept reaching for the old moves. The appendix names the current kind and
 	// lists the moves that are gone (generated from the same table the trim uses),
 	// and says the current kind wins over anything earlier in the conversation.
-	const courseStrategy = [
-		courseStrategyText(opts.courseType),
-		courseMoveRulesText(opts.courseType, disabledCourseMoves(opts.courseType)),
-	]
+	// One sentence, only on the turn after a lesson-kind switch. The tool list is
+	// rebuilt from the current kind every turn, so listing "missing moves" here would
+	// be paying tokens for something the model cannot even see.
+	const courseStrategy = [courseStrategyText(opts.courseType), courseSwitchText(opts.courseSwitchedFrom, opts.courseType)]
 		.filter(Boolean)
 		.join("\n\n");
 	const builtinPrompt = [

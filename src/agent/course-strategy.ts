@@ -65,15 +65,14 @@ export function courseStrategyText(courseType?: CourseType): string {
  * Derived from the same table the trim uses, so the text cannot drift from the
  * actual tool set.
  */
-const MOVE_NOTES: Record<string, string> = {
-	quiz: "no standalone knowledge quiz — check understanding by asking in prose",
-	explain: "no separate explain move — explain inline only if the learner asks",
-	ask_user_question: "no multiple-choice question cards — ask the question in your own words instead",
-	review_deck: "flashcards belong to review lessons — do not build a deck here",
-	teach_back: "the retell dock belongs to feynman lessons — do not hand over the mic here",
-};
 
-const KIND_NAMES: Record<string, string> = {
+/**
+ * Announced only on the turn AFTER a lesson-kind switch (owner 2026-11-29). The tool
+ * list is rebuilt every turn from the current kind, so a disabled tool's definition
+ * never reaches the model — no list of "missing moves" is needed, and repeating one
+ * every turn would just cost tokens. One sentence is enough.
+ */
+const KIND_LABELS: Record<string, string> = {
 	teach: "讲课 (teach)",
 	practice: "练习 (practice)",
 	feynman: "费曼复述 (feynman)",
@@ -82,26 +81,9 @@ const KIND_NAMES: Record<string, string> = {
 	"hands-on": "动手 (hands-on)",
 };
 
-export function courseMoveRulesText(
-	courseType?: CourseType,
-	disabledMoves: readonly string[] = [],
-): string {
-	if (!courseType) return "";
-	const kindName = KIND_NAMES[courseType] ?? courseType;
-	const gone = disabledMoves
-		.map((move) => (MOVE_NOTES[move] ? `- \`${move}\`: ${MOVE_NOTES[move]}` : null))
-		.filter(Boolean);
-	const lines = [
-		`## Lesson kind and available moves: ${kindName}`,
-		"",
-		"The lesson kind decides which moves you have. If this conversation started under another kind,",
-		"those earlier moves are gone — do not resume them, do not apologise for them, and do not spend a",
-		"turn trying to work around their absence. THIS block is the current truth.",
-	];
-	if (gone.length > 0) {
-		lines.push("", "Not available in this lesson:", ...(gone as string[]));
-	} else {
-		lines.push("", "All teaching moves are available in this lesson.");
-	}
-	return lines.join("\n");
+export function courseSwitchText(previous?: CourseType, current?: CourseType): string {
+	if (!previous || !current || previous === current) return "";
+	const to = KIND_LABELS[current] ?? current;
+	const from = KIND_LABELS[previous] ?? previous;
+	return `## 课型已切换：${from} → ${to}。按「${to}」的要求继续；上一课型的动作不再适用，也不要试图恢复它们。`;
 }

@@ -35,6 +35,7 @@ import { fileAccessPolicy } from "./file-access.ts";
 import { collectToolCallIds } from "./pi/call-ids.ts";
 import { providerEventNote } from "../agent/provider-events.ts";
 import { effectiveSettings, stores } from "./stores.ts";
+import { courseSwitchFrom } from "./course-switch.ts";
 import { courseContinuityForChat } from "./continuity.ts";
 import { fenceRepairForMessages } from "./fence-lint.ts";
 import { getPluginAgentContributions, getPluginHost } from "./plugins.ts";
@@ -684,6 +685,8 @@ export async function handleChatInput(
 		// The section's class kind (salt fork, contract 7): appends that
 		// lesson's stance to the composed instructions. Absent reads as teach.
 		courseType: record?.courseType,
+		// Announced once, on the turn after the section's kind changed.
+		courseSwitchedFrom: courseSwitchFrom(chatId, record?.courseType),
 		courseContinuity: courseContinuityForChat({
 			currentChatId: chatId,
 			courseId: record?.courseId,

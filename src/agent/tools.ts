@@ -488,16 +488,6 @@ export function trimForCourseType(
 	return out;
 }
 
-/** The moves a lesson kind does not have, named for the prompt appendix. Kept next
- *  to the trim it explains so the two cannot drift apart. */
-export function disabledCourseMoves(courseType?: CourseType): readonly string[] {
-	if (!courseType) return [];
-	const moves = new Set<string>(COURSE_TRIM[courseType] ?? []);
-	if (courseType !== "review") moves.add("review_deck");
-	if (courseType !== "feynman") moves.add("teach_back");
-	return [...moves];
-}
-
 export function createTeacherTools(
 	ctx: TeacherToolContext,
 	enabled?: EnabledTools,
