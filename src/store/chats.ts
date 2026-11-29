@@ -14,7 +14,7 @@ import { PATHS } from "../../config.ts";
 import { emit } from "../core/events.ts";
 import type { ChatStore } from "../core/ports.ts";
 import type { CourseType } from "../core/courses.ts";
-import type { ChatRecord, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "../core/contracts.ts";
+import type { ChatRecord, ChatSettings, ChatSummary, CourseTypeChange, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "../core/contracts.ts";
 import { CURRENT_CHAT_VERSION } from "../core/contracts.ts";
 import type { LhMessage } from "../core/native-messages.ts";
 import { activeProblemOf, danglingQuestionOf } from "../core/native-messages.ts";
@@ -228,6 +228,25 @@ function setChatCourse(
 		else record.courseId = patch.courseId;
 	}
 	if (patch.courseType !== undefined) {
+		// Owner 2026-11-29: a session may change lesson kind mid-way. Record the
+		// boundary HERE, where the kind is actually written, so the transcript can
+		// draw "switched from X to Y" at the right message instead of guessing from
+		// tool names. Only a REAL change is recorded — re-saving the same kind (the
+		// create menu and the 移动到课程 path both do) must not litter the log.
+		const from = record.courseType ?? null;
+		const to = patch.courseType ?? null;
+		if (from !== to) {
+			const change: CourseTypeChange = {
+				at: new Date().toISOString(),
+				from,
+				to,
+				atMessageId: record.messages.at(-1)?.id ?? null,
+			};
+			const history = [...(record.courseTypeChanges ?? []), change];
+			// A session is bounded by its own length; cap the log so a chat cannot
+			// grow a second history forever. Oldest entries fall off first.
+			record.courseTypeChanges = history.slice(-50);
+		}
 		if (patch.courseType === null) delete record.courseType;
 		else record.courseType = patch.courseType;
 	}

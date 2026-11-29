@@ -37,6 +37,12 @@ export interface ChatRecord {
 	courseId?: string;
 	/** What kind of class this section was. Absent reads as teach. */
 	courseType?: CourseType;
+	/** Lesson-kind changes in this session, oldest first (owner 2026-11-29: a
+	 *  session may change kind mid-way and the transcript must draw the boundary
+	 *  "switched from X to Y" at the right message). `atMessageId` is the last
+	 *  message that existed when the switch happened — null for a switch before any
+	 *  message. Append-only, capped so a session cannot grow without bound. */
+	courseTypeChanges?: CourseTypeChange[];
 	/** The session's plan tree, written by the native plan tools. */
 	tree?: PlanTree;
 	/** Append-only usage log, separate from message history: one entry per billed
@@ -57,6 +63,20 @@ export interface ChatRecord {
 	 * supported version. Reads refuse records stamped newer than this build
 	 * so a downgraded app cannot rewrite an unsupported record. */
 	version?: number;
+}
+
+/** One mid-session lesson-kind switch (see `ChatRecord.courseTypeChanges`).
+ *  Recorded where the kind is actually written — `setChatCourse` — so the
+ *  transcript never has to guess where a边界 belongs. */
+export interface CourseTypeChange {
+	/** ISO timestamp of the switch. */
+	at: string;
+	/** The kind before the switch; null = none (reads as teach). */
+	from: CourseType | null;
+	/** The kind after the switch; null = cleared back to the default. */
+	to: CourseType | null;
+	/** Last message id when the switch happened; null if the session was empty. */
+	atMessageId: string | null;
 }
 
 /** The chat record format this build writes and understands. */
