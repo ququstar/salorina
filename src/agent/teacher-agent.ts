@@ -6,12 +6,13 @@ import type { Usage } from "@earendil-works/pi-ai";
 import { PATHS } from "../../config.ts";
 import { APP_IDENTITY, piEngineFor, type PiEngine } from "./models.ts";
 import { effectivePromptSegments } from "./prompt-segments.ts";
-import { courseStrategyText } from "./course-strategy.ts";
+import { courseMoveRulesText, courseStrategyText } from "./course-strategy.ts";
 import type { CourseType } from "../core/courses.ts";
 import {
 	askUserQuestionTool,
 	createProberTools,
 	createTeacherTools,
+	disabledCourseMoves,
 	type ProbeDoneContext,
 	type ProberToolContext,
 	type TeacherToolContext,
@@ -230,7 +231,17 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 	// the moves that do not fit this lesson; this tells the model WHY, so it
 	// does not spend the turn working around the gap. Empty for teach/practice
 	// — they are the base behaviour.
-	const courseStrategy = courseStrategyText(opts.courseType);
+	//
+	// Owner ask 2026-11-29: after switching a session's lesson kind the teacher
+	// kept reaching for the old moves. The appendix names the current kind and
+	// lists the moves that are gone (generated from the same table the trim uses),
+	// and says the current kind wins over anything earlier in the conversation.
+	const courseStrategy = [
+		courseStrategyText(opts.courseType),
+		courseMoveRulesText(opts.courseType, disabledCourseMoves(opts.courseType)),
+	]
+		.filter(Boolean)
+		.join("\n\n");
 	const builtinPrompt = [
 		narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt,
 		courseStrategy,

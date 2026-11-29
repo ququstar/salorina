@@ -459,8 +459,7 @@ function withoutMechanics(enabled?: EnabledTools): EnabledTools | undefined {
  *  opening move, not a general tool.
  *  teach (and absent) keeps the full native set, so old records and the test
  *  fixtures see exactly today's registry. */
-const COURSE_TRIM: Partial<Record<CourseType, readonly string[]>> = {
-	feynman: ["quiz", "explain"],
+const COURSE_TRIM: Partial<Record<CourseType, readonly string[]>> = {	feynman: ["quiz", "explain"],
 	// Organize produces a synthesis, not a test (owner 2026-11-29: "整理课不能出选项").
 	// `quiz` alone was not enough: `ask_user_question` renders the same A/B/C/D card the
 	// owner saw inside an organize lesson, so it is trimmed here too.
@@ -487,6 +486,16 @@ export function trimForCourseType(
 	if (reviewDeckOut) delete out.review_deck;
 	if (teachBackOut) delete out.teach_back;
 	return out;
+}
+
+/** The moves a lesson kind does not have, named for the prompt appendix. Kept next
+ *  to the trim it explains so the two cannot drift apart. */
+export function disabledCourseMoves(courseType?: CourseType): readonly string[] {
+	if (!courseType) return [];
+	const moves = new Set<string>(COURSE_TRIM[courseType] ?? []);
+	if (courseType !== "review") moves.add("review_deck");
+	if (courseType !== "feynman") moves.add("teach_back");
+	return [...moves];
 }
 
 export function createTeacherTools(

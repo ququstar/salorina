@@ -8,7 +8,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { trimForCourseType } from "../src/agent/tools.ts";
+import { disabledCourseMoves, trimForCourseType } from "../src/agent/tools.ts";
+import { courseMoveRulesText } from "../src/agent/course-strategy.ts";
 
 /** A stand-in registry with every name the trims care about. */
 function registry(): Record<string, AgentTool<any>> {
@@ -116,5 +117,39 @@ describe("trimForCourseType", () => {
 		const full = registry();
 		// Absent courseType: nothing is dropped, so no copy is made.
 		assert.equal(trimForCourseType(full), full);
+	});
+});
+
+describe("course-switch prompt appendix", () => {
+	it("names the lesson kind and the moves that are gone, generated from the trim", () => {
+		const organizeText = courseMoveRulesText("organize", disabledCourseMoves("organize"));
+		assert.match(organizeText, /整理 \(organize\)/);
+		assert.match(organizeText, /ask_user_question/);
+		assert.match(organizeText, /multiple-choice question cards/);
+		assert.match(organizeText, /teach_back/, "the retell dock is gone here too");
+		assert.doesNotMatch(organizeText, /All teaching moves are available/);
+
+		// teach keeps the quizzing moves but still owns neither handover dock.
+		const teachText = courseMoveRulesText("teach", disabledCourseMoves("teach"));
+		assert.match(teachText, /讲课 \(teach\)/);
+		assert.match(teachText, /review_deck/);
+		assert.match(teachText, /teach_back/);
+		assert.doesNotMatch(teachText, /quiz/, "teach may quiz");
+		// The "everything is available" branch is reachable when nothing is trimmed.
+		assert.match(courseMoveRulesText("teach", []), /All teaching moves are available/);
+	});
+
+	it("tells the model the current kind wins over earlier turns", () => {
+		const text = courseMoveRulesText("feynman", disabledCourseMoves("feynman"));
+		assert.match(text, /started under another kind/i);
+		assert.match(text, /THIS block is the current truth/);
+		assert.match(text, /quiz/);
+		assert.match(text, /explain/);
+		assert.doesNotMatch(text, /teach_back"/, "feynman keeps the retell dock");
+	});
+
+	it("says nothing when the session has no lesson kind", () => {
+		assert.equal(courseMoveRulesText(undefined, []), "");
+		assert.deepEqual(disabledCourseMoves(undefined), []);
 	});
 });

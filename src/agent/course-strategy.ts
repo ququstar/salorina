@@ -54,3 +54,54 @@ export function courseStrategyText(courseType?: CourseType): string {
 	if (!courseType) return "";
 	return STRATEGIES[courseType] ?? "";
 }
+
+/**
+ * Owner ask 2026-11-29: when a session's lesson kind changes, the teacher kept
+ * reaching for moves it no longer has (or kept the old stance), so a switched
+ * lesson could spend a turn working around its own tool set. This appendix says,
+ * in the model's own terms, which moves are present and which are gone — and
+ * that the CURRENT kind wins over anything earlier in the conversation.
+ *
+ * Derived from the same table the trim uses, so the text cannot drift from the
+ * actual tool set.
+ */
+const MOVE_NOTES: Record<string, string> = {
+	quiz: "no standalone knowledge quiz — check understanding by asking in prose",
+	explain: "no separate explain move — explain inline only if the learner asks",
+	ask_user_question: "no multiple-choice question cards — ask the question in your own words instead",
+	review_deck: "flashcards belong to review lessons — do not build a deck here",
+	teach_back: "the retell dock belongs to feynman lessons — do not hand over the mic here",
+};
+
+const KIND_NAMES: Record<string, string> = {
+	teach: "讲课 (teach)",
+	practice: "练习 (practice)",
+	feynman: "费曼复述 (feynman)",
+	review: "复盘 (review)",
+	organize: "整理 (organize)",
+	"hands-on": "动手 (hands-on)",
+};
+
+export function courseMoveRulesText(
+	courseType?: CourseType,
+	disabledMoves: readonly string[] = [],
+): string {
+	if (!courseType) return "";
+	const kindName = KIND_NAMES[courseType] ?? courseType;
+	const gone = disabledMoves
+		.map((move) => (MOVE_NOTES[move] ? `- \`${move}\`: ${MOVE_NOTES[move]}` : null))
+		.filter(Boolean);
+	const lines = [
+		`## Lesson kind and available moves: ${kindName}`,
+		"",
+		"The lesson kind decides which moves you have. If this conversation started under another kind,",
+		"those earlier moves are gone — do not resume them, do not apologise for them, and do not spend a",
+		"turn trying to work around their absence. THIS block is the current truth.",
+	];
+	if (gone.length > 0) {
+		lines.push("", "Not available in this lesson:", ...(gone as string[]));
+	} else {
+		lines.push("", "All teaching moves are available in this lesson.");
+	}
+	return lines.join("\n");
+}
