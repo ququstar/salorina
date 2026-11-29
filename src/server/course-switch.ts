@@ -10,6 +10,8 @@
  * turn simply re-establishes the baseline and no note is emitted (nothing to compare).
  */
 import type { CourseType } from "../core/courses.ts";
+import type { CourseTypeChange } from "../core/contracts.ts";
+import { courseSegments } from "../../lib/course-timeline.ts";
 
 const lastKindByChat = new Map<string, CourseType | undefined>();
 
@@ -25,4 +27,28 @@ export function courseSwitchFrom(chatId: string, current?: CourseType): CourseTy
 /** Test seam: forget every chat (keeps suites independent). */
 export function forgetCourseSwitchState(): void {
 	lastKindByChat.clear();
+}
+/**
+ * Is this message part of an EARLIER lesson kind than the one the session is in now?
+ *
+ * Owner 2026-11-29, the stale-question edge: after a switch, an unanswered question card
+ * from the previous kind stays visible in history (the transcript keeps everything), but
+ * its tool is trimmed — answering it would submit to a move the current teacher does not
+ * have. The card must not look live.
+ *
+ * Returns false when the session never switched (no recorded changes) so old records and
+ * single-kind sessions keep today's behaviour exactly.
+ */
+export function isFromEarlierLesson(
+	messageId: string | undefined,
+	messages: readonly { id: string }[],
+	changes: readonly CourseTypeChange[] | undefined,
+): boolean {
+	if (!messageId || !changes || changes.length === 0) return false;
+	const segments = courseSegments(messages, changes, undefined);
+	const index = messages.findIndex((m) => m.id === messageId);
+	if (index < 0) return false;
+	const last = segments.at(-1);
+	if (!last) return false;
+	return index < last.from;
 }

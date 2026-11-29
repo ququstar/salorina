@@ -35,7 +35,7 @@ import { fileAccessPolicy } from "./file-access.ts";
 import { collectToolCallIds } from "./pi/call-ids.ts";
 import { providerEventNote } from "../agent/provider-events.ts";
 import { effectiveSettings, stores } from "./stores.ts";
-import { courseSwitchFrom } from "./course-switch.ts";
+import { courseSwitchFrom, isFromEarlierLesson } from "./course-switch.ts";
 import { courseContinuityForChat } from "./continuity.ts";
 import { fenceRepairForMessages } from "./fence-lint.ts";
 import { getPluginAgentContributions, getPluginHost } from "./plugins.ts";
@@ -234,6 +234,13 @@ export async function handleChatInput(
 	try {
 		assertPluginQuestionInputAllowed(record.messages, input);
 		if (input.type !== "steers") assertNativeSubmissionTarget(record.messages, input);
+		// Owner 2026-11-29: after a lesson-kind switch an unanswered card from the previous
+		// kind stays visible in history (the transcript keeps everything) but its tool is
+		// trimmed — answering it would submit to a move the current teacher does not have.
+		if (input.type === "answer" && input.occurrence
+			&& isFromEarlierLesson(input.occurrence.messageId, record.messages, record.courseTypeChanges)) {
+			throw new ChatInputError("这道题属于已经切换掉的上一节课，已经过期了；按当前课型继续就好。");
+		}
 		if (input.type === "plugin-problem-submission") requirePluginProblemTarget(record, input);
 		if (input.type === "plugin-question-answer") {
 			const pending = pendingPluginQuestionOf(record.messages);
@@ -459,6 +466,13 @@ export async function handleChatInput(
 			}
 			assertPluginQuestionInputAllowed(record.messages, input);
 			if (input.type !== "steers") assertNativeSubmissionTarget(record.messages, input);
+		// Owner 2026-11-29: after a lesson-kind switch an unanswered card from the previous
+		// kind stays visible in history (the transcript keeps everything) but its tool is
+		// trimmed — answering it would submit to a move the current teacher does not have.
+		if (input.type === "answer" && input.occurrence
+			&& isFromEarlierLesson(input.occurrence.messageId, record.messages, record.courseTypeChanges)) {
+			throw new ChatInputError("这道题属于已经切换掉的上一节课，已经过期了；按当前课型继续就好。");
+		}
 			if (input.type === "plugin-problem-submission") requirePluginProblemTarget(record, input);
 			if (input.type === "plugin-question-answer") {
 				const pending = pendingPluginQuestionOf(record.messages);
