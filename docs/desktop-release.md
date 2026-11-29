@@ -49,6 +49,36 @@ npx electron-builder --win --x64 --publish never    # Windows
 npx electron-builder --linux --x64 --publish never # Linux
 ```
 
+Windows full chain: `npm run desktop:dist:win` (build → provider trace → `build-server` → server smoke → STT payload → electron-builder → source archive).
+
+#### Windows: `7za.exe` "Access is denied" (integrity levels)
+
+If packaging fails at the NSIS step with `7za.exe process failed` /
+`cannot open file … dist\salorina-<version>-x64.nsis.7z` / `System ERROR: 拒绝访问`,
+the cause is usually **not** the repo. electron-builder's bundled `7za.exe` can come out
+of its cache with a **Low mandatory integrity label**, and Windows forbids a Low-integrity
+process from writing into a Medium-integrity directory. Check it with:
+
+```powershell
+icacls "$env:ELECTRON_BUILDER_CACHE\7zip@1.0.0\*\bin\7za.exe"   # look for "Low Mandatory Level"
+```
+
+Point the build at a cache whose `7za.exe` has no Low label, normally the default one:
+
+```powershell
+$env:ELECTRON_BUILDER_CACHE = "$env:LOCALAPPDATA\electron-builder\Cache"
+npm run desktop:dist:win
+```
+
+Some agent harnesses inject `ELECTRON_BUILDER_CACHE` pointing into a sandboxed
+artifacts directory; that is what produces the Low-labelled binary. The same failure does
+not affect PowerShell/node writing to the same folder — only the Low-integrity `7za`.
+Copying the 7zip folder to a normal directory (so it inherits Medium) also fixes it.
+
+If the failure instead reads `getaddrinfo ENOTFOUND github.com` or
+`connect ETIMEDOUT …:443` during `packaging`, that is the electron download —
+it needs network (or `--config.electronDist=<extracted electron dir>`).
+
 ## CI and release modes
 
 [CI](../.github/workflows/ci.yml) runs typecheck/tests/lint on Ubuntu, plus standalone/native checks on macOS, Windows, and Linux. Its `macos-15` job does not compile the release icon.
