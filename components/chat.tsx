@@ -2292,7 +2292,12 @@ export function Chat({
 					onSaveQuestionDraft={(form) => { if (pending) saveQuestionDraft(pending.key, { form }); }}
 					workingRef={workingRef}
 					practice={activeProblem}
-					teachBack={resolvedTeachBack}
+					// Handover docks are lesson-owned. The server trims their tools per
+					// course type, but a transcript written under the OLD type still
+					// holds the tool call, and the dock is chosen by that call — so the
+					// surface is gated here too, or switching lesson kind would leave an
+					// old Feynman/review dock sitting on top of the new workbench.
+					teachBack={isFeynmanMode ? resolvedTeachBack : null}
 					onSubmitTeachBack={(retell) => {
 						void prepareText(retell);
 					}}
@@ -2303,7 +2308,7 @@ export function Chat({
 								: "I'm done retelling — please summarize my understanding and wrap up.";
 						void prepareText(exitText);
 					}}
-					reviewDeck={activeReviewDeck}
+					reviewDeck={isReviewMode ? activeReviewDeck : null}
 					onSubmitReviewDeck={(formatted) => {
 						void prepareText(formatted);
 					}}

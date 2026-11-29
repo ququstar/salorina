@@ -461,7 +461,10 @@ function withoutMechanics(enabled?: EnabledTools): EnabledTools | undefined {
  *  fixtures see exactly today's registry. */
 const COURSE_TRIM: Partial<Record<CourseType, readonly string[]>> = {
 	feynman: ["quiz", "explain"],
-	organize: ["quiz"],
+	// Organize produces a synthesis, not a test (owner 2026-11-29: "整理课不能出选项").
+	// `quiz` alone was not enough: `ask_user_question` renders the same A/B/C/D card the
+	// owner saw inside an organize lesson, so it is trimmed here too.
+	organize: ["quiz", "ask_user_question"],
 	review: ["probe"],
 	"hands-on": ["probe"],
 };
@@ -471,11 +474,18 @@ export function trimForCourseType(
 	courseType?: CourseType,
 ): Record<string, AgentTool<any>> {
 	const drop = courseType ? COURSE_TRIM[courseType] : undefined;
+	// Handover tools own the composer: whichever one is "active" replaces the input
+	// row with its dock (chat.tsx picks by last tool call, NOT by course type). So a
+	// handover tool that survives into the wrong lesson hijacks that lesson's surface:
+	// teach_back would drop the Feynman dock on top of the organize/review workbenches.
+	// Each one therefore survives in exactly its own lesson kind.
 	const reviewDeckOut = courseType !== undefined && courseType !== "review";
-	if ((!drop || drop.length === 0) && !reviewDeckOut) return tools;
+	const teachBackOut = courseType !== undefined && courseType !== "feynman";
+	if ((!drop || drop.length === 0) && !reviewDeckOut && !teachBackOut) return tools;
 	const out: Record<string, AgentTool<any>> = { ...tools };
 	for (const name of drop ?? []) delete out[name];
 	if (reviewDeckOut) delete out.review_deck;
+	if (teachBackOut) delete out.teach_back;
 	return out;
 }
 

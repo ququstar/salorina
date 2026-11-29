@@ -34,19 +34,34 @@ function registry(): Record<string, AgentTool<any>> {
 const keys = (tools: Record<string, AgentTool<any>>) => Object.keys(tools).sort();
 
 describe("trimForCourseType", () => {
-	it("teach (and absent) keeps the full native registry minus review_deck", () => {
+	it("teach (and absent) keeps the full native registry minus the handover docks", () => {
 		const full = registry();
-		// Absent = old records and test fixtures: byte-for-byte today's set,
-		// review_deck included (the trim never runs, so nothing is dropped).
+		// Absent = old records and test fixtures: byte-for-byte today's set
+		// (the trim never runs, so nothing is dropped).
 		assert.deepEqual(keys(trimForCourseType(full)), keys(full));
-		// Explicit teach: the full native set, but review_deck is the review
-		// lesson's opening move — it is not a general teaching tool.
+		// Explicit teach: no review_deck (a review lesson's opener) and no teach_back
+		// (a Feynman lesson's handover) — a dock that does not belong here would take
+		// the composer away from the lesson.
 		const explicit = trimForCourseType(full, "teach");
 		assert.ok(!("review_deck" in explicit));
+		assert.ok(!("teach_back" in explicit));
 		assert.deepEqual(
 			keys(explicit),
-			keys(full).filter((name) => name !== "review_deck"),
+			keys(full).filter((name) => name !== "review_deck" && name !== "teach_back"),
 		);
+	});
+
+	it("each handover dock belongs to exactly one lesson kind", () => {
+		for (const courseType of ["teach", "practice", "organize", "review", "hands-on"] as const) {
+			const trimmed = trimForCourseType(registry(), courseType);
+			assert.ok(!("teach_back" in trimmed), `${courseType} must not host the Feynman dock`);
+		}
+		for (const courseType of ["teach", "practice", "organize", "feynman", "hands-on"] as const) {
+			const trimmed = trimForCourseType(registry(), courseType);
+			assert.ok(!("review_deck" in trimmed), `${courseType} must not host the review deck`);
+		}
+		assert.ok("teach_back" in trimForCourseType(registry(), "feynman"));
+		assert.ok("review_deck" in trimForCourseType(registry(), "review"));
 	});
 
 	it("feynman loses the quizzing tools and review_deck, keeps the handover", () => {
@@ -62,6 +77,12 @@ describe("trimForCourseType", () => {
 		const trimmed = trimForCourseType(registry(), "organize");
 		assert.ok(!("quiz" in trimmed));
 		assert.ok(!("review_deck" in trimmed));
+		// Owner 2026-11-29: "整理课不能出选项" — ask_user_question renders the same
+		// A/B/C/D question card as quiz, so organize must not keep it either.
+		assert.ok(
+			!("ask_user_question" in trimmed),
+			"organize lessons must not pose option questions",
+		);
 		assert.ok("visual" in trimmed, "outlines are visual work");
 		assert.ok("research" in trimmed);
 		assert.ok("explain" in trimmed);
@@ -72,7 +93,9 @@ describe("trimForCourseType", () => {
 		assert.ok("review_deck" in trimmed, "the flip deck IS the review lesson's opener");
 		assert.ok("quiz" in trimmed);
 		assert.ok("explain" in trimmed);
-		assert.ok("teach_back" in trimmed);
+		// The Feynman handover does NOT belong here: it replaces the composer with the
+		// Feynman dock, on top of the review workbench that owns this lesson.
+		assert.ok(!("teach_back" in trimmed));
 	});
 
 	it("hands-on keeps the building tools", () => {
