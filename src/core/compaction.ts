@@ -400,6 +400,12 @@ export function buildCompactionPrompt(input: {
 	planTreeText: string | null;
 	/** The session kind (wording: tutor vs practice agent). */
 	kind: "teach" | "practice" | "probe";
+	/** Set when this compaction is being run BECAUSE the session changed lesson kind.
+	 *  The summary then keeps what is still true (knowledge, the learner's
+	 *  understanding, materials) and demotes the old kind's teaching moves to
+	 *  history, so the transcript stops modelling a stance the lesson no longer
+	 *  has (owner 2026-11-29: after a switch the old moves kept resurfacing). */
+	switchNote?: string;
 }): string {
 	const planSection =
 		input.planTreeText ?? "No plan tree exists in this session (nothing was persisted).";
@@ -420,7 +426,14 @@ ${planSection}
 
 ## The current moment
 What is happening RIGHT NOW at the cut: any question or problem awaiting the learner's answer, any commitment the agent has made that a later turn must honor, and the immediate next step.
-
+${input.switchNote ? `
+## Lesson-kind change
+This session changed how it is being taught: ${input.switchNote}
+Keep every piece of knowledge, material and evidence of the learner's understanding. Do NOT
+carry the previous lesson kind's moves forward as things this agent does (quizzes it posed,
+retells it handed over, decks it built, option cards it showed) — record them only as history,
+in one line, and end this section with the stance the CURRENT kind uses.
+` : ""}
 Rules: no praise, no filler, no speculation beyond the transcript. Every claim about the learner must be traceable to what they actually said or answered. Keep every identifier (proposition ids, node ids, file paths) exact.
 
 TRANSCRIPT TO SUMMARIZE:

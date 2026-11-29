@@ -191,7 +191,7 @@ export async function handleChatRequest(
 	buildAgent?: (opts: AgentBuildOptions & { teaching: boolean }) => TeachingAgent,
 	sideContext: Pick<SideChatService, "snapshot"> = sideChats,
 ): Promise<Response> {
-	let body: { chatId?: unknown; input?: unknown };
+	let body: { chatId?: unknown; input?: unknown; compaction?: unknown };
 	try {
 		body = await req.json();
 	} catch {
@@ -208,7 +208,11 @@ export async function handleChatRequest(
 		}
 		throw err;
 	}
-	return handleChatInput(chatId, input, buildAgent, sideContext);
+	// Owner 2026-11-29: the lesson-kind switch dialog and the `/compact` command both
+	// ask for a FORCED compaction. It rides the next send instead of a second endpoint,
+	// because the compaction dependencies are built from this request's engine.
+	const compaction = body.compaction === "force" || body.compaction === "switch" ? body.compaction : undefined;
+	return handleChatInput(chatId, input, buildAgent, sideContext, { compaction });
 }
 
 /**
@@ -221,6 +225,7 @@ export async function handleChatInput(
 	input: TurnInput,
 	buildAgent?: (opts: AgentBuildOptions & { teaching: boolean }) => TeachingAgent,
 	sideContext: Pick<SideChatService, "snapshot"> = sideChats,
+	turnOptions: { compaction?: "force" | "switch" } = {},
 ): Promise<Response> {
 	await reconcilePluginQuestionCompatibility(stores.chatStore, chatId);
 	const initialRecord = stores.chatStore.getChat(chatId);
@@ -394,6 +399,13 @@ export async function handleChatInput(
 		return projectedContextTokens(live, systemPromptTokens, estimateModel) <= budget;
 	};
 	const sideBudgetError = () => new Error(SIDE_CONTEXT_BUDGET_ERROR);
+	// Read the switch fact ONCE — the tracker records the current kind on every call, so a
+	// second read would say "no switch" and silently drop both the prompt note and the summary reason.
+	const switchedFrom = courseSwitchFrom(chatId, record.courseType);
+	const forceCompaction = turnOptions.compaction === "force" || turnOptions.compaction === "switch";
+	const switchReason = switchedFrom
+		? `the session changed lesson kind from ${switchedFrom} to ${record.courseType ?? "teach"} partway through.`
+		: undefined;
 	const beforeCompaction = record.messages;
 	await ensureCompacted(
 		{
@@ -403,6 +415,8 @@ export async function handleChatInput(
 			modelId: modelIdForCompaction,
 			kind: record.kind === "practice" ? "practice" : hasProbeDone(record.messages) ? "teach" : "probe",
 			includeReasoning: effective.compaction.includeReasoning,
+			...(forceCompaction ? { force: true } : {}),
+			...(turnOptions.compaction === "switch" && switchReason ? { forceReason: switchReason } : {}),
 			thresholdTokens,
 			systemPromptTokens,
 			projectMessages: (current) => {
@@ -700,7 +714,7 @@ export async function handleChatInput(
 		// lesson's stance to the composed instructions. Absent reads as teach.
 		courseType: record?.courseType,
 		// Announced once, on the turn after the section's kind changed.
-		courseSwitchedFrom: courseSwitchFrom(chatId, record?.courseType),
+		courseSwitchedFrom: switchedFrom,
 		courseContinuity: courseContinuityForChat({
 			currentChatId: chatId,
 			courseId: record?.courseId,

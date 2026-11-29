@@ -120,6 +120,13 @@ export interface CompactionDeps {
 	/** Trigger against a prospective request without recording/summarizing
 	 * its new cargo. The cut and summary still use only saved history. */
 	projectMessages?: (record: ChatRecord) => readonly LhMessage[];
+	/** Owner 2026-11-29: run even when the projection sits BELOW the threshold. Used by
+	 *  the lesson-kind switch (a switch pollutes the context semantically long before it
+	 *  runs out of room) and by the `/compact` command. Never set by the automatic path. */
+	force?: boolean;
+	/** Plain-language note telling the summarizer WHY this run is happening, so the
+	 *  summary can demote the previous lesson kind's moves instead of carrying them. */
+	forceReason?: string;
 	/** Injectable summarizer (tests); default = the sub-agent one-shot. */
 	summarize?: Summarizer;
 }
@@ -194,7 +201,7 @@ async function compact(deps: CompactionDeps, chatId: string): Promise<void> {
 	const messages = record.messages;
 	const model = deps.includeReasoning ? deps.engine.model : undefined;
 	const tokensBefore = projectedContextTokens(deps.projectMessages?.(record) ?? messages, deps.systemPromptTokens, model);
-	if (tokensBefore <= deps.thresholdTokens) return; // settled beneath while we waited
+	if (!deps.force && tokensBefore <= deps.thresholdTokens) return; // settled beneath while we waited
 
 	const cut = compactionCutIndex(messages, undefined, model);
 	if (cut <= 0 || cut >= messages.length) return; // no history can be dropped
@@ -237,6 +244,7 @@ async function compact(deps: CompactionDeps, chatId: string): Promise<void> {
 		spanText: fullSpan,
 		planTreeText: planTreeToText(record.tree, messages),
 		kind: deps.kind,
+		...(deps.forceReason ? { switchNote: deps.forceReason } : {}),
 	});
 
 	emit("compaction-changed", { chatId, running: true });
@@ -317,7 +325,7 @@ export async function ensureCompacted(deps: CompactionDeps, chatId: string): Pro
 	const record = deps.chatStore.getChat(chatId);
 	if (!record) return;
 	const model = deps.includeReasoning ? deps.engine.model : undefined;
-	if (projectedContextTokens(deps.projectMessages?.(record) ?? record.messages, deps.systemPromptTokens, model) <= deps.thresholdTokens) return;
+	if (!deps.force && projectedContextTokens(deps.projectMessages?.(record) ?? record.messages, deps.systemPromptTokens, model) <= deps.thresholdTokens) return;
 	const admitted = state().inFlight.get(chatId);
 	if (admitted) {
 		await admitted;

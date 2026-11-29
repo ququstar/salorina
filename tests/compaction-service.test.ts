@@ -786,3 +786,20 @@ describe("learner writes while compaction runs", () => {
 		assert.equal(saved.details.ui?.inverted, true, "the switch survived compaction");
 	});
 });
+
+it("force: true compacts an UNDER-threshold session (lesson-kind switch / the /compact command)", async () => {
+	const chatId = overThresholdChat("compact: forced under");
+	const permissive = depsOf(chatId, 10_000_000);
+	const before = summarizeCalls;
+	let prompted = "";
+	await ensureCompacted({
+		...permissive,
+		force: true,
+		forceReason: "the session changed lesson kind from feynman to organize partway through.",
+		summarize: async (prompt, engine) => { prompted = prompt; return permissive.summarize!(prompt, engine); },
+	}, chatId);
+	assert.equal(summarizeCalls, before + 1, "the forced run summarizes despite the huge threshold");
+	assert.ok(activeCompactionOf(chatStore.getChat(chatId)!.messages), "a marker was written");
+	assert.match(prompted, /Lesson-kind change/, "the switch口径 reaches the summarizer");
+	assert.match(prompted, /feynman to organize/);
+});
