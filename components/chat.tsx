@@ -58,13 +58,16 @@ import { RightShelfToggle } from "@/components/right-shelf/right-shelf";
 import { useRightShelf } from "@/components/right-shelf/right-shelf-context";
 import { MicroPromptRail } from "@/components/micro-prompt-rail";
 import { FeynmanDock } from "@/components/feynman-dock";
+import { CourseBoundary } from "@/components/course-boundary";
+import { courseSegments } from "@/lib/course-timeline";
 import { activeTeachBackOf, type ActiveTeachBack } from "@/lib/teach-back-state";
 
 import { ReviewDock, ReviewSummaryCard } from "@/components/review-dock";
 import { ReviewWorkbench, toReviewMarginDictation } from "@/components/review/review-workbench";
 import { OrganizeWorkbench } from "@/components/organize/organize-workbench";
 import { activeReviewDeckOf, parseReviewDeckSubmission, type ActiveReviewDeck } from "@/lib/review-deck-state";
-import type { CourseType } from "@/src/core";
+import type { CourseType, CourseTypeChange } from "@/src/core";
+
 import { ScaleIcon } from "lucide-react";
 import {
 	isProviderKeyRefusal,
@@ -291,6 +294,7 @@ export function Chat({
 	kind = "teach",
 	courseId = null,
 	courseType,
+	initialCourseTypeChanges,
 }: {
 	chatId: string;
 	title: string;
@@ -303,7 +307,9 @@ export function Chat({
 	kind?: "teach" | "practice";
 	courseId?: string | null;
 	courseType?: CourseType;
-	initialPrompt?: string;
+	/** The session's recorded lesson-kind switches (server record, oldest first) —
+	 *  they place the transcript's seams. Absent/empty = one kind for the whole session. */
+	initialCourseTypeChanges?: CourseTypeChange[];	initialPrompt?: string;
 	/** A teacher turn is running server-side but attached to no client
 	 * (navigated away mid-turn, returned while in flight). */
 	initiallyInFlight?: boolean;
@@ -611,6 +617,18 @@ export function Chat({
 	const isFeynmanMode = resolvedCourseType === "feynman";
 	const isReviewMode = resolvedCourseType === "review";
 	const isOrganizeMode = resolvedCourseType === "organize";
+	// Lesson-kind seams (owner 2026-11-29): a session can change kind mid-way and the
+	// recorded switches say which message started the new kind. Position is the whole
+	// point, so this is pure data (lib/course-timeline.ts) and the seam is a label only.
+	const courseTypeChanges = initialCourseTypeChanges;
+	const boundaryAt = useMemo(() => {
+		const segments = courseSegments(messages, courseTypeChanges, resolvedCourseType);
+		const map = new Map<number, CourseTypeChange>();
+		for (const segment of segments) {
+			if (segment.change && segment.from <= messages.length) map.set(segment.from, segment.change);
+		}
+		return map;
+	}, [messages, courseTypeChanges, resolvedCourseType]);
 	const reviewMarginMessages = useMemo(
 		() =>
 			isReviewMode || isOrganizeMode
@@ -1955,6 +1973,9 @@ export function Chat({
 								// without this hoist a data-only message read as an
 								// EMPTY bubble (owner report, 2026-10-04).
 								<Fragment key={m.id || `m-${mi}`}>
+									{boundaryAt.get(mi) ? (
+										<CourseBoundary from={boundaryAt.get(mi)!.from} to={boundaryAt.get(mi)!.to} />
+									) : null}
 									{m.parts.map((part, pi) => {
 										switch (part.type) {
 											case "data-graph-context":
@@ -1989,6 +2010,9 @@ export function Chat({
 								</Fragment>
 							) : (
 									<Fragment key={m.id || `m-${mi}`}>
+									{boundaryAt.get(mi) ? (
+										<CourseBoundary from={boundaryAt.get(mi)!.from} to={boundaryAt.get(mi)!.to} />
+									) : null}
 									{/* THE INFERRED TEACH SEAM (owner ruling 2026-09-26, the verdict
 									death): teaching begins where the FIRST nodeId-tagged quiz is
 									posed — the fold (phaseTimeline, the same derivation the phase chip
