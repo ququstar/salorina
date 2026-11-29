@@ -1,3 +1,11 @@
+> **Salorina** — 这是一个**改版（fork）**，基于 [LearnHarness](https://github.com/amosblomqvist/learnharness)
+> v0.7.0（作者 **Amos Blomqvist**），以 **AGPL-3.0-only** 发布。
+> 与上游作者无隶属关系，也未获其背书。中文界面、课程组织、整理台 / 复盘台、本地听写等改动
+> 见 [NOTICE.md](NOTICE.md)，许可证全文见 [LICENSE](LICENSE)。
+>
+> **安装包下载**：[Releases](../../releases) —— 每个版本都附带完整源码（AGPL §6）。
+> 下方内容来自上游 README，改动部分以本段和 NOTICE.md 为准。
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/lh_banner_dark.png">
