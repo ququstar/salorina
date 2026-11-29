@@ -60,21 +60,6 @@ import { MicroPromptRail } from "@/components/micro-prompt-rail";
 import { FeynmanDock } from "@/components/feynman-dock";
 import { activeTeachBackOf, type ActiveTeachBack } from "@/lib/teach-back-state";
 
-/** Placeholder teach-back for demo mode: lets the Feynman dock render with no model. */
-const DEMO_TEACHBACK = {
-	toolCallId: "demo-feynman",
-	hasRetell: false,
-	input: {
-		topic: "行列式的几何意义",
-		phase: "retell",
-		keyPoints: [
-			{ title: "面积缩放因子", detail: "行列式的绝对值就是线性变换对面积的放大倍数。" },
-			{ title: "符号代表定向", detail: "负号意味着这次变换翻转了定向。" },
-			{ title: "换行即换向", detail: "交换两行只改变符号，不改变大小。" },
-		],
-		followUps: ["为什么单位矩阵的行列式是 1？", "行列式为 0 的变换把平面压成了什么？"],
-	},
-} as unknown as ActiveTeachBack;
 import { ReviewDock, ReviewSummaryCard } from "@/components/review-dock";
 import { ReviewWorkbench, toReviewMarginDictation } from "@/components/review/review-workbench";
 import { OrganizeWorkbench } from "@/components/organize/organize-workbench";
@@ -648,29 +633,7 @@ export function Chat({
 		() => (features.feynmanDock ? activeTeachBackOf(nativeMessages) : null),
 		[features.feynmanDock, nativeMessages],
 	);
-	// Demo mode for the Feynman dock (owner ask 2026-11-28): without an API key the
-	// model never emits the teach_back call, so the dock never mounts and its
-	// spoiler-gated key points cannot be inspected. The SAME switch as the organize
-	// dock (`lh.organize.demo`) injects a two-minute stand-in instead.
-	const [demoMode, setDemoMode] = useState(false);
-	useEffect(() => {
-		const read = () => {
-			try {
-				setDemoMode(window.localStorage.getItem("lh.organize.demo") === "1");
-			} catch {
-				setDemoMode(false);
-			}
-		};
-		read();
-		window.addEventListener("lh:demo-changed", read);
-		window.addEventListener("storage", read);
-		return () => {
-			window.removeEventListener("lh:demo-changed", read);
-			window.removeEventListener("storage", read);
-		};
-	}, []);
-	const resolvedTeachBack =
-		activeTeachBack ?? (isFeynmanMode && demoMode ? DEMO_TEACHBACK : null);
+	const resolvedTeachBack = activeTeachBack ?? null;
 
 	const activeReviewDeck = useMemo(
 		() => activeReviewDeckOf(nativeMessages),

@@ -149,28 +149,6 @@ export function OrganizeWorkbench({
 	useEffect(() => {
 		if (busy) setStoppedMidTurn(false);
 	}, [busy]);
-	const [demoMode, setDemoMode] = useState(false);
-	useEffect(() => {
-		try {
-			setDemoMode(window.localStorage.getItem("lh.organize.demo") === "1");
-		} catch {
-			// no storage: stay in the real path
-		}
-	}, []);
-	const toggleDemoMode = useCallback(() => {
-		setDemoMode((on) => {
-			const next = !on;
-			try {
-				window.localStorage.setItem("lh.organize.demo", next ? "1" : "0");
-			} catch {
-				// persistence is a nicety
-			}
-			return next;
-		});
-	}, []);
-	const DEMO_TEACHER_DRAFT = zh
-		? "# 演示用整理稿（未接入模型）\n\n- 这一屏是老师稿的位置；演示模式下用占位文本代替真实生成。\n- 关掉「演示」后，这里才会出现模型真正整理出的稿。\n- 对照与导出流程仍可完整走一遍。"
-		: "# Demo teacher draft (no model call)\n\n- This is where the teacher draft appears; in demo mode it is placeholder text.\n- Turn demo mode off to see a real model-written draft.\n- The compare and export flow still works end to end.";
 
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const statsPortalRef = useRef<HTMLDivElement>(null);
@@ -256,9 +234,8 @@ export function OrganizeWorkbench({
 			.filter((m) => m.role === "assistant" && m.text.trim());
 		const first = postStart[0]?.text ?? "";
 		const latest = postStart.at(-1)?.text ?? "";
-		const demo = demoMode && !first ? DEMO_TEACHER_DRAFT : "";
-		return { teacherDraft: first || demo, latestRefinement: latest || demo };
-	}, [messages, state.startedAtIndex, demoMode, DEMO_TEACHER_DRAFT]);
+		return { teacherDraft: first, latestRefinement: latest };
+	}, [messages, state.startedAtIndex]);
 
 	const toggleSelect = useCallback((id: string) => {
 		setSelectedIds((prev) => {
@@ -320,7 +297,7 @@ export function OrganizeWorkbench({
 				instruction,
 				locale,
 			});
-			if (!demoMode) onSendText(payload);
+			onSendText(payload);
 		},
 		[selectedMaterials, sessionTitle, zh, messages.length, locale, onSendText],
 	);
@@ -331,16 +308,14 @@ export function OrganizeWorkbench({
 		setFocusedMaterialId(null);
 		setPendingSideAskId(null);
 		setState((prev) => startOrganizeSynthesis(prev, messages.length, prev.exportTitle));
-		if (!demoMode) {
-			onSendText(
-				formatOrganizeStartPayload({
-					selectedMaterials,
-					instruction: lastInstructionRef.current,
-					locale,
-				}),
-			);
-		}
-	}, [demoMode, locale, messages.length, onSendText, selectedMaterials]);
+		onSendText(
+			formatOrganizeStartPayload({
+				selectedMaterials,
+				instruction: lastInstructionRef.current,
+				locale,
+			}),
+		);
+	}, [locale, messages.length, onSendText, selectedMaterials]);
 
 	const handleSendSideAsk = useCallback(
 		(material: OrganizeMaterialItem, question: string) => {
@@ -620,8 +595,6 @@ export function OrganizeWorkbench({
 							onStop={onStop}
 							onDropExternalFiles={ingestExternalFiles}
 							onPickExternalFiles={() => fileInputRef.current?.click()}
-							demoMode={demoMode}
-							onToggleDemoMode={toggleDemoMode}
 						/>
 					) : (
 						<SynthesisStudio

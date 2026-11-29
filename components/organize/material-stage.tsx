@@ -69,9 +69,6 @@ export interface MaterialStageProps {
 	onStop?: () => void;
 	onDropExternalFiles: (files: FileList | File[]) => void;
 	onPickExternalFiles: () => void;
-	/** Demo mode: 发起整理 advances the stage WITHOUT calling the model. */
-	demoMode?: boolean;
-	onToggleDemoMode?: () => void;
 }
 
 /**
@@ -101,8 +98,6 @@ export function MaterialStage({
 	onStop,
 	onDropExternalFiles,
 	onPickExternalFiles,
-	demoMode,
-	onToggleDemoMode,
 }: MaterialStageProps) {
 	const { locale } = useLocale();
 	const zh = locale !== "en";
@@ -1122,23 +1117,6 @@ export function MaterialStage({
 								</span>
 							)}
 							</div>
-							{onToggleDemoMode ? (
-								<button
-									type="button"
-									data-testid="organize-demo-toggle"
-									aria-pressed={Boolean(demoMode)}
-									title={zh ? "演示：不调用模型，用占位老师稿走完后两阶段" : "Demo: skip the model and walk the later stages with a placeholder draft"}
-									onClick={onToggleDemoMode}
-									className={cn(
-										"mr-1 cursor-pointer rounded-sm border px-2 py-0.5 font-ui text-[10px] transition-colors",
-										demoMode
-											? "border-primary/60 bg-primary/10 text-primary"
-											: "border-border/70 text-muted-foreground hover:border-border hover:text-foreground",
-									)}
-								>
-									{zh ? "演示" : "Demo"}
-								</button>
-							) : null}
 							<button
 								type="button"
 								data-testid="organize-start-btn"
