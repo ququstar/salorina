@@ -59,6 +59,8 @@ import { useRightShelf } from "@/components/right-shelf/right-shelf-context";
 import { MicroPromptRail } from "@/components/micro-prompt-rail";
 import { FeynmanDock } from "@/components/feynman-dock";
 import { CourseBoundary } from "@/components/course-boundary";
+import { CompactionPrompt } from "@/components/compaction-prompt";
+import { peekCompaction, requestCompaction, setSwitchCompactionPref, switchCompactionPref } from "@/lib/compaction-request";
 import { courseSegments } from "@/lib/course-timeline";
 import { activeTeachBackOf, type ActiveTeachBack } from "@/lib/teach-back-state";
 
@@ -617,6 +619,7 @@ export function Chat({
 	const isFeynmanMode = resolvedCourseType === "feynman";
 	const isReviewMode = resolvedCourseType === "review";
 	const isOrganizeMode = resolvedCourseType === "organize";
+
 	// Lesson-kind seams (owner 2026-11-29): a session can change kind mid-way and the
 	// recorded switches say which message started the new kind. Position is the whole
 	// point, so this is pure data (lib/course-timeline.ts) and the seam is a label only.
@@ -892,7 +895,38 @@ export function Chat({
 			}, attempt.accepted, undefined, attempt.refused);
 		});
 	};
+	/** Local slash commands (owner 2026-11-29: "留出正经 harness 的斜杠指令").
+	 *  Unknown /xxx text is NOT intercepted — it goes to the teacher, so code snippets survive. */
+	const handleSlashCommand = (raw: string): boolean => {
+		const text = raw.trim();
+		if (!text.startsWith("/")) return false;
+		if (text === "/compact") {
+			requestCompaction("switch");
+			setLocalNotice(zhUi ? "好，下次发送时会把这场会话压缩成摘要（约几毛钱）。" : "Queued: the session will be compressed into a summary on your next send.");
+			return true;
+		}
+		if (text === "/compact-auto") {
+			setSwitchCompactionPref("auto");
+			requestCompaction("switch");
+			setLocalNotice(zhUi ? "以后换课型都会自动压缩；这次也已经排队。" : "Compression will run automatically on every lesson switch; this one is queued too.");
+			return true;
+		}
+		if (text === "/compact-off") {
+			setSwitchCompactionPref("off");
+			setLocalNotice(zhUi ? "不再提示，也不会自动压缩。" : "No more prompts, no automatic compression.");
+			return true;
+		}
+		if (text === "/help") {
+			setLocalNotice(zhUi
+				? "/compact 立即压缩 · /compact-auto 以后换课型自动压缩 · /compact-off 再也不提示"
+				: "/compact compress now · /compact-auto compress on every switch · /compact-off never prompt");
+			return true;
+		}
+		return false;
+	};
+
 	const prepareText = (supplied?: string, openingAccepted?: () => void, beforePost?: (captured: string) => boolean) => {
+		if (supplied && handleSlashCommand(supplied)) { applyText(""); return Promise.resolve(true); }
 		const target = textTarget();
 		if (!target || pendingRef.current || pluginOwnsDock || activeProblemRef.current || compacting) return Promise.resolve(false);
 		if (!busyRef.current && zeroKeys) { setSetupOpen(true); return Promise.resolve(false); }
@@ -1033,6 +1067,28 @@ export function Chat({
 		];
 	}, []);
 	const { locale, t } = useLocale();
+	const zhUi = locale === "zh-CN"; // the UI writes Chinese copy when the shell is zhUi-CN
+	// The lesson-kind switch prompt (owner 2026-11-29): a switch is announced by the rail
+	// ("lh:course-changed"); this view decides whether to ask, queue, or ignore.
+	const [switchPrompt, setSwitchPrompt] = useState<{ from: CourseType | null; to: CourseType | null } | null>(null);
+	/** Local (non-model) line for slash commands, e.g. "下次发送时会压缩"。 */
+	const [localNotice, setLocalNotice] = useState<string | null>(null);
+	useEffect(() => {
+		const onCourseChanged = (event: Event) => {
+			const detail = (event as CustomEvent<{ chatId?: string; courseType?: CourseType | null }>).detail;
+			if (!detail || detail.chatId !== chatId) return;
+			const pref = switchCompactionPref();
+			if (pref === "off") return;
+			if (pref === "auto") {
+				requestCompaction("switch");
+				setLocalNotice(zhUi ? "旧课型的内容会在下次发送时压缩成摘要。" : "The previous lesson will be compressed into a summary on your next send.");
+				return;
+			}
+			setSwitchPrompt({ from: resolvedCourseType, to: detail.courseType ?? null });
+		};
+		window.addEventListener("lh:course-changed", onCourseChanged);
+		return () => window.removeEventListener("lh:course-changed", onCourseChanged);
+	}, [chatId, resolvedCourseType, zhUi]);
 	const { closeShelf: closeRightShelf } = useRightShelf();
 	useFieldCycle(cycleChatFields);
 	const recording = useDictation({
@@ -2026,7 +2082,7 @@ export function Chat({
 														: "my-2 w-full border-l-[calc(3ch-14px)] border-muted-foreground/30 bg-card py-1 pl-[14px] pr-4 font-ui text-xs"
 												}
 											>
-												<div className="lh-label-zh-auto mb-0.5 font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
+												<div className="lh-label-zhUi-auto mb-0.5 font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
 													{isFeynmanMode ? t("transcript.speaker") : t("transcript.you")}
 												</div>
 												<div className="lh-prose whitespace-pre-wrap text-foreground">
@@ -2046,7 +2102,7 @@ export function Chat({
 										data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}
 									>
 									{isFeynmanMode && (
-										<div className="lh-label-zh-auto font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
+										<div className="lh-label-zhUi-auto font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
 											{t("transcript.listener")}
 										</div>
 									)}
@@ -2251,7 +2307,38 @@ export function Chat({
 						    the overlay — the flow-space replacement for the old
 						    sticky dock. Zero only pre-measurement (the first layout
 						    effect reports before paint). */}
-												{isOrganizeMode && (
+												{/* Local (non-model) line: slash commands answer here instead of sending a turn. */}
+						{localNotice ? (
+							<div data-testid="chat-local-notice" className="mx-1 mb-2 rounded-sm border border-border/70 bg-muted/40 px-2 py-1 font-ui text-[11px] text-muted-foreground">
+								{localNotice}
+								<button
+									type="button"
+									onClick={() => setLocalNotice(null)}
+									className="ml-2 cursor-pointer underline decoration-dotted underline-offset-2 hover:text-foreground"
+								>
+									{zhUi ? "知道了" : "Got it"}
+								</button>
+							</div>
+						) : null}
+						{switchPrompt ? (
+							<CompactionPrompt
+								from={switchPrompt.from}
+								to={switchPrompt.to}
+								onOnce={() => {
+									requestCompaction("switch");
+									setSwitchPrompt(null);
+									setLocalNotice(zhUi ? "好，下次发送时会把旧的那一轮压缩成摘要。" : "Queued: the earlier round will be compressed on your next send.");
+								}}
+								onAlways={() => {
+									setSwitchCompactionPref("auto");
+									requestCompaction("switch");
+									setSwitchPrompt(null);
+									setLocalNotice(zhUi ? "以后换课型都会自动压缩。" : "Compression will now run automatically on every switch.");
+								}}
+								onDismiss={() => setSwitchPrompt(null)}
+							/>
+						) : null}
+						{isOrganizeMode && (
 							// The organize desk rides the transcript (owner 2026-11-29: "滚轮拉回去…
 							// 拉到哪里就用对应的渲染方式"). History stays above it, so the learner can
 							// scroll back into the previous lesson without losing the desk; the desk is

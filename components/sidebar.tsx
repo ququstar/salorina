@@ -706,6 +706,13 @@ function SessionsSidebar({
 				// snapshot the session list (organize/review material trees) must refetch
 				// or a moved session keeps its old 未归属 mark until a manual reload.
 				window.dispatchEvent(new Event(SESSION_MEMBERSHIP_EVENT));
+				// Owner 2026-11-29: the open session must learn that its lesson kind changed —
+				// that is what raises the "compress the old round?" prompt (and what makes an
+				// automatic preference queue the compaction). The rail itself does not own the
+				// chat surface, so it only announces the fact.
+				if (patch.courseType !== undefined) {
+					window.dispatchEvent(new CustomEvent("lh:course-changed", { detail: { chatId: id, courseType: patch.courseType } }));
+				}
 				// Remember the target the owner chose, so the create button can offer it
 				// next time (and say so) instead of silently landing in 未归类.
 				if (patch.courseId !== undefined) {

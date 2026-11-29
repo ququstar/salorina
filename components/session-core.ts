@@ -39,6 +39,7 @@ import {
 	type SessionPricing,
 } from "../src/core";
 
+import { consumeCompaction } from "../lib/compaction-request.ts";
 import { copyImmutableData, pendingPluginQuestionOf, pluginQuestionCallsOf } from "../src/core/index.ts";
 import { pluginQuestionOccurrenceKey, samePluginQuestionOccurrence, type PluginQuestionAnswerState, type PluginQuestionSnapshot, type PluginQuestionOccurrence } from "../src/core/index.ts";
 
@@ -570,7 +571,10 @@ export class SessionModel {
 	 *  question answers are excluded: a busy refusal needs explicit retry,
 	 *  never an automatic second grading attempt. */
 	async postInputEvent(input: ChatInput, signal?: AbortSignal, onPostPending?: (pending: boolean) => void): Promise<Response> {
-		const body = JSON.stringify({ chatId: this.chatId, input });
+		// Owner 2026-11-29: a forced compaction rides the NEXT turn (lib/compaction-request.ts).
+		// One-shot: consumed here, so a later send is never silently compacted again.
+		const compaction = consumeCompaction();
+		const body = JSON.stringify({ chatId: this.chatId, input, ...(compaction ? { compaction } : {}) });
 		const init: RequestInit = {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
