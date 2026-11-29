@@ -1073,6 +1073,15 @@ export function Chat({
 	const [switchPrompt, setSwitchPrompt] = useState<{ from: CourseType | null; to: CourseType | null } | null>(null);
 	/** Local (non-model) line for slash commands, e.g. "下次发送时会压缩"。 */
 	const [localNotice, setLocalNotice] = useState<string | null>(null);
+	// Jumping back to the live edge also puts the review desk back to full width
+	// (owner 2026-11-29: "点击回到底部按钮之后丝滑展开右边栏位"). A counter so every
+	// jump fires, even when the rail was already open.
+	const [marginExpandToken, setMarginExpandToken] = useState(0);
+	useEffect(() => {
+		const onJump = () => setMarginExpandToken((n) => n + 1);
+		window.addEventListener("lh:returned-to-bottom", onJump);
+		return () => window.removeEventListener("lh:returned-to-bottom", onJump);
+	}, []);
 	useEffect(() => {
 		const onCourseChanged = (event: Event) => {
 			const detail = (event as CustomEvent<{ chatId?: string; courseType?: CourseType | null }>).detail;
@@ -1936,31 +1945,6 @@ export function Chat({
 
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
 				<div ref={sessionFindScopeRef} className="relative flex min-h-0 flex-1">
-				{isReviewMode ? (
-					<ReviewWorkbench
-						chatId={chatId}
-						courseId={courseId ?? undefined}
-						messages={reviewMarginMessages}
-						busy={busy}
-						compacting={compacting}
-						activeReviewDeck={activeReviewDeck}
-						onSendText={(text) => prepareText(text)}
-						onSubmitReviewDeck={(formatted) => {
-							void prepareText(formatted);
-						}}
-						dictation={reviewMarginDictation}
-						onStop={abortInFlightTurn}
-						error={error ? { message: error.message, ...humanizeChatError(error.message, locale) } : null}
-						preparationError={preparationError ?? null}
-						retryable={retryable}
-						onRetryFailedTurn={retryFailedTurn}
-						onDismissError={() => {
-							clearError();
-							setPreparationError(undefined);
-						}}
-						marginDraftAppendRef={reviewMarginAppendRef}
-					/>
-				) : (
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
 					<SessionMessageNavigation />
 					<TranscriptElementReporter onElement={setTranscriptElement} />
@@ -2338,6 +2322,40 @@ export function Chat({
 								onDismiss={() => setSwitchPrompt(null)}
 							/>
 						) : null}
+						{isReviewMode && (
+							// Same waterfall rule as the organize desk: the review desk rides the
+							// transcript instead of replacing it, so the previous lesson's Q&A stays
+							// reachable by scrolling up. Its tutor margin expands on "back to now".
+							<div
+								data-testid="review-inline-desk"
+								className="mt-6 flex h-[78vh] min-h-[520px] flex-col overflow-hidden rounded-md border border-border/70 bg-card/20"
+							>
+								<ReviewWorkbench
+									chatId={chatId}
+									courseId={courseId ?? undefined}
+									messages={reviewMarginMessages}
+									busy={busy}
+									compacting={compacting}
+									activeReviewDeck={activeReviewDeck}
+									onSendText={(text) => prepareText(text)}
+									onSubmitReviewDeck={(formatted) => {
+										void prepareText(formatted);
+									}}
+									dictation={reviewMarginDictation}
+									onStop={abortInFlightTurn}
+									error={error ? { message: error.message, ...humanizeChatError(error.message, locale) } : null}
+									preparationError={preparationError ?? null}
+									retryable={retryable}
+									onRetryFailedTurn={retryFailedTurn}
+									onDismissError={() => {
+										clearError();
+										setPreparationError(undefined);
+									}}
+									marginDraftAppendRef={reviewMarginAppendRef}
+									expandMarginToken={marginExpandToken}
+								/>
+							</div>
+						)}
 						{isOrganizeMode && (
 							// The organize desk rides the transcript (owner 2026-11-29: "滚轮拉回去…
 							// 拉到哪里就用对应的渲染方式"). History stays above it, so the learner can
@@ -2530,7 +2548,6 @@ export function Chat({
 					}}
 				/>
 				</Conversation>
-				)}
 				{sideThread.state?.mode === "panel" && (
 					<SideThreadPanel>
 						<SideThreadBody
@@ -3452,7 +3469,10 @@ export function DockOverlay({
 					    overlay is none by default. The isAtBottom/scrollToBottom
 					    context still reaches it — DockOverlay is a Conversation
 					    child. */}
-					<ConversationScrollButton className="pointer-events-auto bottom-full mb-2" />
+					<ConversationScrollButton
+						className="pointer-events-auto bottom-full mb-2"
+						onScrolled={() => window.dispatchEvent(new Event("lh:returned-to-bottom"))}
+					/>
 				</div>
 				{/* The plan marginalia (owner, plan-placement round): the bare
 				    diagram in the band's right flank — boundaless, meet-fitted, part

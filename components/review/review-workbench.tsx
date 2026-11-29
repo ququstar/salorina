@@ -100,6 +100,10 @@ export interface ReviewWorkbenchProps {
 	/** REV-1 bridge: the host's scoped dictation appends through this ref, so
 	 *  speech lands in the same draft the composer, folding and submit use. */
 	marginDraftAppendRef?: { current: ((text: string) => void) | null };
+	/** Bumped when the learner jumps back to the bottom of the session: the tutor margin
+	 *  un-collapses itself, so returning to the live edge also returns the desk to full
+	 *  width (owner 2026-11-29). A counter, not a boolean, so every jump re-fires. */
+	expandMarginToken?: number;
 }
 
 /**
@@ -126,6 +130,7 @@ export function ReviewWorkbench({
 	onRetryFailedTurn,
 	onDismissError,
 	marginDraftAppendRef,
+	expandMarginToken,
 }: ReviewWorkbenchProps) {
 	const { locale } = useLocale();
 
@@ -137,6 +142,12 @@ export function ReviewWorkbench({
 	const [activeMaterialId, setActiveMaterialId] = useState<string | null>(null);
 	const [attachedSources, setAttachedSources] = useState<AttachedContextSource[]>([]);
 	const [marginCollapsed, setMarginCollapsed] = useState(false);
+	// "回到当前" = full desk. The jump button bumps the token; the rail expands itself
+	// rather than the parent reaching into this component's layout.
+	useEffect(() => {
+		if (expandMarginToken === undefined) return;
+		setMarginCollapsed(false);
+	}, [expandMarginToken]);
 	/** REV-1 / draft lifting (M2): the tutor margin's draft lives HERE so
 	 *  dictation (`append`), folding (the composer stays mounted) and submit
 	 *  all share ONE buffer. A ref mirrors it because a dictation flush lands

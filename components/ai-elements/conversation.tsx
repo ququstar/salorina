@@ -73,13 +73,17 @@ export type ConversationScrollButtonProps = ComponentProps<typeof Button>;
 
 export const ConversationScrollButton = ({
   className,
+  /** Fired AFTER the jump completes — the review desk expands its rail on this signal
+   *  (owner 2026-11-29: "点击回到底部按钮之后丝滑展开右边栏位"). */
+  onScrolled,
   ...props
-}: ConversationScrollButtonProps) => {
+}: ConversationScrollButtonProps & { onScrolled?: () => void }) => {
   const { isAtBottom, scrollToBottom } = useStickToBottomContext();
 
   const handleScrollToBottom = useCallback(() => {
     scrollToBottom();
-  }, [scrollToBottom]);
+    onScrolled?.();
+  }, [scrollToBottom, onScrolled]);
 
   return (
     !isAtBottom && (
