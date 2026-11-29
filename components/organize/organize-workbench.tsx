@@ -473,20 +473,19 @@ export function OrganizeWorkbench({
 							<button
 								type="button"
 								data-testid="organize-back-selecting-btn"
-								// Owner rule 2026-11-28: the materials submitted are THIS draft's input.
-								// While the teacher is still writing, walking back to add material would
-								// silently mutate the input of a turn already running — closed until it
-								// settles (stop the turn first to re-stage).
-								disabled={busy}
+								// Owner rule 2026-11-29: walking back to stage 1 is always allowed, even
+								// while the teacher writes. That visit is look-only for sending (stage 1
+								// returns stop/pause while busy), so it cannot mutate the running turn's
+								// input; after a pause the learner can add materials and send again.
 								title={
 									busy
 										? zh
-											? "老师正在写这一版。要换材料请先停止这轮"
-											: "The teacher is writing this draft. Stop the turn to re-stage."
+											? "可以回去看；老师还在写，所以第一阶段只能暂停，不能发送"
+											: "You can look back; while the teacher writes, stage 1 only offers pause, not send"
 										: undefined
 								}
 								onClick={() => void handleBackToSelecting()}
-								className="flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-border/70 bg-background px-2 py-0.5 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+								className="flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-border/70 bg-background px-2 py-0.5 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 							>
 								<ArrowLeftIcon className="size-3" />
 								{zh ? "选材" : "Materials"}
