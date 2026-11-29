@@ -1,6 +1,6 @@
 # 切课压缩（course-switch compaction）— 设计稿，未实现
 
-状态：**设计定稿，代码未写**。2026-11-29 主人拍板方向：「给用户傻瓜式的解释，弹出小窗口问你是否要压缩，
+状态：**已实现（2026-11-29，`ae00c651` + `51297cd5`）**。2026-11-29 主人拍板方向：「给用户傻瓜式的解释，弹出小窗口问你是否要压缩，
 并留出正经 harness 的斜杠指令」。
 
 ## 为什么需要它（不是优化，是正确性）
@@ -95,3 +95,17 @@
 - `buildCompactionPrompt` 带 `switchNote` 时包含「课型切换」节且仍保留原有四节；
 - 斜杠指令 `/compact` 不产生模型轮次，`/xxx` 未知指令按文本发送；
 - 弹窗三档偏好的持久化（`ask` / `auto` / `off`）。
+
+
+## 实现落点（2026-11-29）
+
+| 设计项 | 落地 |
+|---|---|
+| force + 切换口径 | `src/server/compaction.ts`（`CompactionDeps.force` / `forceReason`）、`src/core/compaction.ts`（`switchNote` → 「Lesson-kind change」节） |
+| 请求通道 | `body.compaction: "force" \| "switch"` → `handleChatInput(turnOptions)`，无新路由 |
+| 一次性排队 | `lib/compaction-request.ts`（switch 优先于 force，消费即清） |
+| 傻瓜弹窗 | `components/compaction-prompt.tsx`（压缩一次 / 以后自动 / 先不用） |
+| 斜杠指令 | `components/chat.tsx`：`/compact`、`/compact-auto`、`/compact-off`、`/help`；未知 `/xxx` 照常发给老师 |
+| 切换通知 | 侧栏 PATCH 成功后派发 `lh:course-changed`，聊天区据此询问或排队 |
+
+已知取舍：`/compact` 不新开路由，而是**排队到下一次发送**（压缩依赖来自那次请求的引擎）；因此它会晚一轮生效。
