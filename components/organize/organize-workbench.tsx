@@ -348,9 +348,11 @@ export function OrganizeWorkbench({
 
 	const handleBackToSelecting = useCallback(async () => {
 		if (switchingStageRef.current) return;
-		// Submitted materials are the running draft's input; re-staging mid-turn would
-		// change them underneath the teacher. Stop the turn first.
-		if (busy) return;
+		// Owner rule 2026-11-29: going back to material selection is always allowed, even
+		// mid-turn. Freezing the materials only stops the running draft from being
+		// silently swapped underneath the teacher — it must not trap the learner in
+		// stage 2. The turn keeps running; re-staging starts a new version.
+		if (switchingStageRef.current) return;
 		switchingStageRef.current = true;
 		try {
 			if (dictation?.active || isDictationActive()) {

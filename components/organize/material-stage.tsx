@@ -375,9 +375,15 @@ export function MaterialStage({
 		setMasterExpanded(false);
 	};
 
-	const masterCanSend = busy
-		? Boolean(masterInput.trim() || primaryDictation?.active)
-		: selectedMaterials.length > 0 || Boolean(masterInput.trim()) || Boolean(primaryDictation?.active);
+	/** Owner rules 2026-11-29, both directions:
+	 *  1. Entering stage 2 is never gated on materials or text — staging is an offer,
+	 *     not a toll gate; with nothing selected the teacher works from the session.
+	 *  2. Coming back to stage 1 is always allowed, even while the teacher is writing,
+	 *     but that visit is READ-ONLY for sending: while a turn runs the action is
+	 *     stop (pause) only, so text stays in the box and nothing new is sent. After
+	 *     pausing, sending becomes available again — that is when new materials can
+	 *     be handed to the teacher. */
+	const masterCanSend = busy ? false : true;
 	const masterAction = enterOrganizeAction({
 		busy,
 		canSend: masterCanSend,

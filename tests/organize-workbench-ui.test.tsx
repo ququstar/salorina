@@ -728,7 +728,7 @@ describe("Organize Workbench UI & Native Parity", () => {
 					dictation={makeFakeDictation().controller}
 					onToggleSelect={() => {}}
 					onFocusMaterial={() => {}}
-					onStartOrganize={(inst) => starts.push(inst)}
+					onStartOrganize={(inst: string) => starts.push(inst)}
 					onSendSideAsk={() => {}}
 					onStop={() => stops++}
 					onDropExternalFiles={() => {}}
@@ -769,7 +769,9 @@ describe("Organize Workbench UI & Native Parity", () => {
 		});
 		assert.equal(starts.length, 0, "IME composing Enter is ignored");
 
-		// Mod+Enter while busy + non-empty allows steering/sending
+		// Mod+Enter while the teacher is STILL WRITING must not send (owner rule
+		// 2026-11-29): coming back to stage 1 mid-turn is a look-only visit, the text
+		// stays in the box, and the only action offered is stop/pause.
 		const modEnter = Object.assign(
 			new dom.window.Event("keydown", { bubbles: true, cancelable: true }),
 			{ key: "Enter", ctrlKey: true },
@@ -777,7 +779,41 @@ describe("Organize Workbench UI & Native Parity", () => {
 		await act(async () => {
 			masterTextarea.dispatchEvent(modEnter);
 		});
-		assert.deepEqual(starts, ["特征分解"]);
+		assert.equal(starts.length, 0, "busy: stage 1 must not send a new organize start");
+
+		// After pausing, the same key sends again and the typed text survived.
+		await act(async () => {
+			root.render(
+				<MaterialStage
+					buckets={sampleBuckets}
+					selectedIds={new Set(["chat:lec-1", "chat:lec-2", "asset:vis-1", "asset:note-1"])}
+					focusedMaterialId={null}
+					busy={false}
+					sideReplies={new Map()}
+					dictation={makeFakeDictation().controller}
+					onToggleSelect={() => {}}
+					onFocusMaterial={() => {}}
+					onStartOrganize={(inst: string) => starts.push(inst)}
+					onSendSideAsk={() => {}}
+					onStop={() => stops++}
+					onDropExternalFiles={() => {}}
+					onPickExternalFiles={() => {}}
+				/>,
+			);
+		});
+		const pausedTextarea = document.querySelector<HTMLTextAreaElement>(
+			'[data-testid="organize-master-input"]',
+		)!;
+		assert.equal(pausedTextarea.value, "特征分解", "text typed while busy survives the pause");
+		await act(async () => {
+			pausedTextarea.dispatchEvent(
+				Object.assign(new dom.window.Event("keydown", { bubbles: true, cancelable: true }), {
+					key: "Enter",
+					ctrlKey: true,
+				}),
+			);
+		});
+		assert.deepEqual(starts, ["特征分解"], "after a pause stage 1 sends again");
 
 		// Check all Organize source files keep zero large radii or heavy shadows on Organize markup
 		const organizeDir = path.join(process.cwd(), "components", "organize");
@@ -1435,6 +1471,59 @@ describe("Organize Workbench UI & Native Parity", () => {
 			draftInput.dispatchEvent(modEnter);
 		});
 		assert.deepEqual(unlocked, [], "Mod+Enter in Stage 2 must NOT unlock while compacting");
+	});
+
+	it("offers a peek into stage 3 when the teacher draft never arrived (no dead end)", async () => {
+		const { root } = await setupDom();
+		const stage2State = startOrganizeSynthesis(createInitialOrganizeState("特征值整理"), 0);
+		const unlocked: Array<{ draft: string; askDiff: boolean }> = [];
+		const retried: number[] = [];
+
+		await act(async () => {
+			root.render(
+				<SynthesisStudio
+					state={stage2State}
+					selectedMaterials={[sampleBuckets.lectures[0]!]}
+					teacherDraft=""
+					latestRefinement=""
+					busy={false}
+					compacting={false}
+					savingAsset={false}
+					savedAssetOk={false}
+					dictation={makeFakeDictation().controller}
+					onUnlockWithLearnerDraft={(draft, askDiff) => unlocked.push({ draft, askDiff })}
+					onRetryTeacherDraft={() => retried.push(Date.now())}
+					onUpdateFinalDoc={() => {}}
+					onUpdateExportTitle={() => {}}
+					onSendCompareFollowUp={() => {}}
+					onSaveToShelf={() => {}}
+				/>,
+			);
+		});
+
+		// Before the learner writes anything the peek must exist and stay enabled.
+		const emptyPeek = document.querySelector<HTMLButtonElement>('[data-testid="organize-peek-unready-btn"]')!;
+		assert.ok(emptyPeek, "peek must be reachable with no teacher draft and no learner draft");
+		assert.equal(emptyPeek.disabled, false);
+		assert.ok(
+			document.querySelector('[data-testid="organize-retry-teacher-btn"]'),
+			"retrying the teacher stays available next to the peek",
+		);
+
+		const draftInput = document.querySelector<HTMLTextAreaElement>('[data-testid="organize-learner-draft-input"]')!;
+		await act(async () => {
+			setTextareaValue(draftInput, "我的特征值整理");
+		});
+		const unlockBtn = document.querySelector<HTMLButtonElement>('[data-testid="organize-unlock-btn"]')!;
+		assert.equal(unlockBtn.disabled, true, "compare unlock still waits for a real teacher draft");
+		const writtenPeek = document.querySelector<HTMLButtonElement>('[data-testid="organize-peek-unready-btn"]')!;
+		assert.ok(writtenPeek, "the peek survives after the learner writes");
+
+		await act(async () => {
+			writtenPeek.click();
+		});
+		assert.deepEqual(unlocked, [{ draft: "我的特征值整理", askDiff: false }], "peek unlocks stage 3 with what exists");
+		assert.deepEqual(retried, [], "peek must not silently re-ask the teacher");
 	});
 
 	it("ingests external text and image files via FileReader dragover/drop inside OrganizeWorkbench", async () => {

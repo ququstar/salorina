@@ -500,9 +500,9 @@ const followUpInputRef = useRef(followUpInput);
 								<>
 									<button
 										type="button"
-										data-testid={teacherReady ? "organize-skip-veil-btn" : "organize-retry-teacher-btn"}
-										disabled={compacting || (teacherReady && !teacherReady)}
-										onClick={teacherReady ? () => void submitUnlock(false, true) : () => onRetryTeacherDraft?.()}
+										data-testid={teacherReady ? "organize-skip-veil-btn" : "organize-peek-unready-btn"}
+										disabled={compacting}
+										onClick={() => void submitUnlock(false, true)}
 										className="cursor-pointer rounded-sm px-2 py-1 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
 									>
 										<EyeOffIcon className="mr-1 inline size-3" />
@@ -511,9 +511,20 @@ const followUpInputRef = useRef(followUpInput);
 												? "先直接看老师草稿"
 												: "Skip & reveal draft"
 											: zh
-												? "让老师重写一次"
-												: "Ask the teacher again"}
+												? "老师稿还没到，先看第三阶段"
+												: "Peek at stage 3 (no draft yet)"}
 									</button>
+									{!teacherReady && onRetryTeacherDraft ? (
+										<button
+											type="button"
+											data-testid="organize-retry-teacher-btn"
+											disabled={compacting}
+											onClick={() => onRetryTeacherDraft()}
+											className="cursor-pointer rounded-sm px-2 py-1 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+										>
+											{zh ? "让老师重写一次" : "Ask the teacher again"}
+										</button>
+									) : null}
 									<button
 										type="button"
 										data-testid="organize-unlock-btn"
@@ -536,6 +547,17 @@ const followUpInputRef = useRef(followUpInput);
 										<EyeIcon className="size-3.5" />
 										{zh ? "解锁对照" : "Unlock & Compare"}
 									</button>
+									{!teacherReady ? (
+										<button
+											type="button"
+											data-testid="organize-peek-unready-btn"
+											disabled={compacting}
+											onClick={() => void submitUnlock(false, true)}
+											className="cursor-pointer rounded-sm px-2 py-1 font-ui text-xs text-muted-foreground underline-offset-2 transition-colors hover:bg-accent hover:text-foreground hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+										>
+											{zh ? "老师稿还没到，先看第三阶段" : "Peek at stage 3 (no draft yet)"}
+										</button>
+									) : null}
 									<button
 										type="button"
 										data-testid="organize-unlock-diff-btn"
