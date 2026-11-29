@@ -1068,6 +1068,10 @@ export function Chat({
 	}, []);
 	const { locale, t } = useLocale();
 	const zhUi = locale === "zh-CN"; // the UI writes Chinese copy when the shell is zhUi-CN
+	// Owner 2026-11-29: the organize desk shows the teacher draft; the SAME paragraphs must
+	// not render in the transcript above it ("同样文本显示了两次"). The desk reports which
+	// turns it presents; only those are folded — a side answer in between stays visible.
+	const [organizeDeskIds, setOrganizeDeskIds] = useState<readonly string[]>([]);
 	// The lesson-kind switch prompt (owner 2026-11-29): a switch is announced by the rail
 	// ("lh:course-changed"); this view decides whether to ask, queue, or ignore.
 	const [switchPrompt, setSwitchPrompt] = useState<{ from: CourseType | null; to: CourseType | null } | null>(null);
@@ -1957,7 +1961,10 @@ export function Chat({
 								/>
 							)}
 
-							{messages.map((m, mi) =>
+							{/* Owner 2026-11-29: the review desk's right column renders the WHOLE session
+							    conversation. Rendering it here as well showed every message twice, so in
+							    review mode the transcript column belongs to the desk alone (the margin scrolls). */}
+							{(isReviewMode ? [] : messages).map((m, mi) =>
 								m.role === "user" && isSubagentSteer(m) ? (
 									// Sub-agent delivery (wake-pipeline steer): NO message bubble — the
 									// artifact card sits in the transcript column directly, full width
@@ -2122,8 +2129,16 @@ export function Chat({
 														</SystemLine>
 													);
 												}
+													const foldedOnDesk = organizeDeskIds.includes(m.id);
 												switch (part.type) {
 													case "text": {
+														if (foldedOnDesk) {
+															return (
+																<SystemLine key={part.id || pi} testId="organize-desk-fold">
+																	这段已经写在右侧结构稿里
+																</SystemLine>
+															);
+														}
 														const sourceId = textPartMessageId(part.id);
 														const anchor = sourceId && sourceTextParts.get(sourceId) === part.id ? messageAnchorId(sourceId) : undefined;
 														return (
@@ -2133,6 +2148,7 @@ export function Chat({
 														);
 													}
 													case "reasoning":
+														if (foldedOnDesk) return null;
 														return (
 															<Reasoning key={pi} isStreaming={status === "streaming" && isLastPart} className="mb-2">
 																<ReasoningTrigger />
@@ -2366,6 +2382,7 @@ export function Chat({
 								className="mt-6 flex h-[70vh] min-h-[460px] flex-col overflow-hidden rounded-md border border-border/70 bg-card/20"
 							>
 								<OrganizeWorkbench
+									onDeskMessagesChange={setOrganizeDeskIds}
 									chatId={chatId}
 									courseId={courseId ?? undefined}
 									sessionTitle={titleText}

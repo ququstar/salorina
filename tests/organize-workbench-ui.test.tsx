@@ -1750,3 +1750,52 @@ describe("Organize Workbench UI & Native Parity", () => {
 		assert.ok(document.querySelector('[data-testid="organize-spoiler-gate"]'), "still inside the spoiler gate");
 	});
 });
+
+it("reports the two turns it presents on the desk (so the chat can fold the duplicate)", async () => {
+	const { root } = await setupDom();
+	const messages: OrganizeMessageEntry[] = [
+		{ id: "m0", role: "user", text: "整理一下线性代数" },
+		{ id: "m1", role: "assistant", text: "第一版结构稿：特征值与特征向量……" },
+		{ id: "m2", role: "assistant", text: "按你的意见补一段边界说明。……" },
+	];
+	const seen: Array<readonly string[]> = [];
+	// Stage is persisted per chat (sessionStorage), so seeding it is how a returning
+	// view lands in stage 2 without replaying the click path. The harness has no
+	// sessionStorage, so provide the smallest working one.
+	const seeded = new Map<string, string>();
+	Object.defineProperty(window, "sessionStorage", {
+		configurable: true,
+		value: {
+			getItem: (k: string) => seeded.get(k) ?? null,
+			setItem: (k: string, v: string) => void seeded.set(k, v),
+			removeItem: (k: string) => void seeded.delete(k),
+			clear: () => seeded.clear(),
+			key: () => null,
+			get length() { return seeded.size; },
+		},
+	});
+	window.sessionStorage.setItem(
+		"lh.organize.stage.chat-desk",
+		JSON.stringify({ ...createInitialOrganizeState("线性代数整理"), stage: "learner-draft", startedAtIndex: 1 }),
+	);
+	await act(async () => {
+		root.render(
+			<InteractionLayersProvider>
+				<OrganizeWorkbench
+					chatId="chat-desk"
+					sessionTitle="线性代数整理"
+					messages={messages}
+					busy={false}
+					onSendText={() => {}}
+					onStop={() => {}}
+					dictation={makeFakeDictation().controller}
+					onDeskMessagesChange={(ids) => seen.push(ids)}
+					stats={{ turns: [], contextTokens: 0, cliContextWindow: null }}
+				/>
+			</InteractionLayersProvider>,
+		);
+		await new Promise((r) => setTimeout(r, 10));
+	});
+	const reported = seen.filter((ids) => ids.length > 0).at(-1) ?? [];
+	assert.deepEqual([...reported], ["m1", "m2"], "the first draft and the latest refinement are the desk's turns");
+});

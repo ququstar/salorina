@@ -47,6 +47,10 @@ export interface OrganizeWorkbenchStatsProps {
 }
 
 export interface OrganizeWorkbenchProps {
+	/** Owner 2026-11-29: the two assistant turns this desk is PRESENTING (the first draft
+	 *  and the latest refinement). The chat hides their text and thinking so the same
+	 *  paragraphs are not shown twice — once above, once on the desk. */
+	 onDeskMessagesChange?: (ids: readonly string[]) => void;
 	chatId: string;
 	courseId?: string;
 	sessionTitle?: string;
@@ -79,6 +83,7 @@ export function OrganizeWorkbench({
 	courseId,
 	sessionTitle,
 	messages,
+	onDeskMessagesChange,
 	busy,
 	compacting = false,
 	onSendText,
@@ -228,14 +233,24 @@ export function OrganizeWorkbench({
 	}, [messages, pendingSideAskId]);
 
 	// Extract teacher's first synthesis draft after `startedAtIndex` and any later refinement
-	const { teacherDraft, latestRefinement } = useMemo(() => {
+	const { teacherDraft, latestRefinement, deskIds } = useMemo(() => {
 		const postStart = messages
 			.slice(state.startedAtIndex)
 			.filter((m) => m.role === "assistant" && m.text.trim());
-		const first = postStart[0]?.text ?? "";
-		const latest = postStart.at(-1)?.text ?? "";
-		return { teacherDraft: first, latestRefinement: latest };
+
+		const first = postStart[0];
+		const last = postStart.at(-1);
+		return {
+			teacherDraft: first?.text ?? "",
+			latestRefinement: last?.text ?? "",
+			deskIds: [first?.id, last?.id].filter((id): id is string => Boolean(id)),
+		};
 	}, [messages, state.startedAtIndex]);
+
+	// "selecting" means nothing is on the desk yet — the chat renders everything.
+	useEffect(() => {
+		onDeskMessagesChange?.(state.stage === "selecting" ? [] : deskIds);
+	}, [onDeskMessagesChange, state.stage, deskIds]);
 
 	const toggleSelect = useCallback((id: string) => {
 		setSelectedIds((prev) => {
