@@ -1904,35 +1904,6 @@ export function Chat({
 						}}
 						marginDraftAppendRef={reviewMarginAppendRef}
 					/>
-				) : isOrganizeMode ? (
-					<OrganizeWorkbench
-						chatId={chatId}
-						courseId={courseId ?? undefined}
-						sessionTitle={titleText}
-						messages={reviewMarginMessages}
-						busy={busy}
-						compacting={compacting}
-						onSendText={(text) => {
-							void prepareText(text);
-						}}
-						onStop={abortInFlightTurn}
-						dictation={recording}
-						error={error ? { message: error.message, ...humanizeChatError(error.message, locale) } : null}
-						preparationError={preparationError ?? null}
-						retryable={retryable}
-						onRetryFailedTurn={retryFailedTurn}
-						onDismissError={() => {
-							clearError();
-							setPreparationError(undefined);
-						}}
-						stats={{
-							turns,
-							contextTokens,
-							cliContextWindow: cliContextWindowOf(nativeMessages),
-							pricing,
-							onModelChange: recordSelectedModel,
-						}}
-					/>
 				) : (
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
 					<SessionMessageNavigation />
@@ -2280,7 +2251,47 @@ export function Chat({
 						    the overlay — the flow-space replacement for the old
 						    sticky dock. Zero only pre-measurement (the first layout
 						    effect reports before paint). */}
-						<div aria-hidden data-testid="dock-spacer" style={{ height: dockReserve }} />
+												{isOrganizeMode && (
+							// The organize desk rides the transcript (owner 2026-11-29: "滚轮拉回去…
+							// 拉到哪里就用对应的渲染方式"). History stays above it, so the learner can
+							// scroll back into the previous lesson without losing the desk; the desk is
+							// the CURRENT segment's surface and keeps its own internal scroll.
+							<div
+								data-testid="organize-inline-desk"
+								className="mt-6 flex h-[70vh] min-h-[460px] flex-col overflow-hidden rounded-md border border-border/70 bg-card/20"
+							>
+								<OrganizeWorkbench
+									chatId={chatId}
+									courseId={courseId ?? undefined}
+									sessionTitle={titleText}
+									messages={reviewMarginMessages}
+									busy={busy}
+									compacting={compacting}
+									onSendText={(text) => {
+										void prepareText(text);
+									}}
+									onStop={abortInFlightTurn}
+									dictation={recording}
+									error={error ? { message: error.message, ...humanizeChatError(error.message, locale) } : null}
+									preparationError={preparationError ?? null}
+									retryable={retryable}
+									onRetryFailedTurn={retryFailedTurn}
+									onDismissError={() => {
+										clearError();
+										setPreparationError(undefined);
+									}}
+									stats={{
+										turns,
+										contextTokens,
+										cliContextWindow: cliContextWindowOf(nativeMessages),
+										pricing,
+										onModelChange: recordSelectedModel,
+									}}
+								/>
+							</div>
+						)}
+
+<div aria-hidden data-testid="dock-spacer" style={{ height: dockReserve }} />
 				</ConversationContent>
 				{/* The dock: an overlay sibling of the scroller (the
 				    use-stick-to-bottom pattern). The scroll-down button lives
