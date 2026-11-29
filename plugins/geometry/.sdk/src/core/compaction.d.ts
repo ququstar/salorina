@@ -156,4 +156,10 @@ export declare function buildCompactionPrompt(input: {
     planTreeText: string | null;
     /** The session kind (wording: tutor vs practice agent). */
     kind: "teach" | "practice" | "probe";
+    /** Set when this compaction is being run BECAUSE the session changed lesson kind.
+     *  The summary then keeps what is still true (knowledge, the learner's
+     *  understanding, materials) and demotes the old kind's teaching moves to
+     *  history, so the transcript stops modelling a stance the lesson no longer
+     *  has (owner 2026-11-29: after a switch the old moves kept resurfacing). */
+    switchNote?: string;
 }): string;
