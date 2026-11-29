@@ -2519,7 +2519,10 @@ export function Chat({
 							)
 						)
 					}
-					composer={
+					// Owner 2026-11-29: in an organize lesson the desk owns the input; the generic
+					// composer underneath only confused ("最底下的输入框不知道能干嘛") and let a plain
+					// message bypass the desk's own box. The scroll disc lives in the dock and stays.
+					composer={isOrganizeMode ? null : (
 						<ChatSessionComposer
 							// Stop aborts ANY in-flight turn (stream-reattach wave): the
 							// square renders while a reattached/wake turn runs too — the
@@ -2543,7 +2546,7 @@ export function Chat({
 							onNext={sendNext}
 							placeholder={nextReady ? "Ask anything, or press Enter for the next one." : undefined}
 						/>
-					}
+					)}
 					onSubmitAnswer={(output) => {
 						if (!pending) return;
 						// THE ANSWER IS THE QUESTION CALL'S TOOL RESULT (fork 1, owner

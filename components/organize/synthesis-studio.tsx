@@ -809,6 +809,18 @@ const followUpInputRef = useRef(followUpInput);
 										>
 											{zh ? "追加到终稿" : "Append to doc"}
 										</button>
+										{/* Owner 2026-11-29: appending stacks every round of推敲 into the product,
+										    which then has to be cleaned by hand. Replacing is the common case — the new
+										    refinement IS the draft now — so it gets its own button. */}
+										<button
+											type="button"
+											data-testid="organize-replace-final-btn"
+											title={zh ? "用这条修订整段替换终稿（旧内容不保留）" : "Replace the whole doc with this patch"}
+											onClick={() => onUpdateFinalDoc(latestRefinement)}
+											className="ml-1.5 cursor-pointer rounded-sm border border-primary/50 px-1.5 py-0.5 font-ui text-[11px] text-primary transition-colors hover:bg-primary/10"
+										>
+											{zh ? "覆盖终稿" : "Replace doc"}
+										</button>
 									</div>
 									<div className="text-xs">
 										<ToolContentResponse>{latestRefinement}</ToolContentResponse>
