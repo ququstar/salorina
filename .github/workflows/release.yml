@@ -1,11 +1,13 @@
 name: Desktop release
 
 on:
-  push:
-    tags: ["v*"]
+  # Owner 2026-11-29: this gate fired on every v* tag and failed on pre-existing CI debt
+  # (the three frontend-only plugins shipped without lockfiles), mailing the owner each
+  # time. The owner builds and publishes locally, so the workflow is manual-only now;
+  # add the tag trigger back when the gates are green end to end.
+  workflow_dispatch:
   # Manual runs are artifact-only, unsigned, and NEVER create a release.
   # Use this for the first Windows/Linux dress rehearsal without secrets.
-  workflow_dispatch:
 
 permissions:
   contents: read
