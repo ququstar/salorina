@@ -4,8 +4,7 @@
 > 见 [NOTICE.md](NOTICE.md)，许可证全文见 [LICENSE](LICENSE)。
 >
 > **安装包下载**：[Releases](../../releases) —— 每个版本都附带完整源码（AGPL §6）。
-> 代码由 AI 编程代理与项目所有者协作完成（**DeepSeek**、**Gemini**），分工与署名口径见
-> [NOTICE.md](NOTICE.md) 的「How this fork was built」。
+> 代码由 **DeepSeek** 与 **Gemini** 两家 AI 协助编写，详见 [NOTICE.md](NOTICE.md)。
 > 下方内容来自上游 README，改动部分以本段和 NOTICE.md 为准。
 
 <p align="center">

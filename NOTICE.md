@@ -13,38 +13,13 @@ Salorina is not affiliated with or endorsed by the upstream author.
 
 ## How this fork was built
 
-The changes in Salorina were written in collaboration between AI coding agents and
-the project owner. Stating that plainly is part of the attribution, but it must not be
-confused with authorship or copyright:
+Code was written with AI assistance from **DeepSeek** and **Gemini**; what gets built
+and released is the project owner's call. AI-generated code creates no new copyright
+holder — the license stays **AGPL-3.0-only**, with copyright with the upstream author
+and the project owner for their respective parts.
 
-- **Code generation**: mostly by **DeepSeek** models, working as an agent inside the
-  DeepSeek Harness (the agent signs itself 盐灯 / saltLAMP), plus **Gemini** through an
-  Antigravity workflow for the review-workbench pass. Some earlier work came from other
-  agents and prototypes.
-- **Decisions, review and release**: the project owner (`ququstar`) — what to build,
-  what ships, what gets rejected.
-- **Commit identity**: every commit is signed locally as `saltlamp@localhost` by the
-  agent, so the GitHub contributor list shows a single identity. That is not hidden
-  authorship; it is a hard limit of keeping the committing identity local.
-- **No extra rights**: AI-generated code creates no new copyright holder. As stated
-  above, the distribution stays **AGPL-3.0-only**, copyright remains with the upstream
-  author (Amos Blomqvist) and the project owner for their respective parts.
-
-模型与工具只是工具：它们的名字写在这里，是因为「这代码怎么来的」值得说清楚，
-而不是因为它们对这份代码享有权利。
-
----
-
-## 中文（同一件事的原文口径）
-
-Salorina 的改动由 AI 编程代理与项目所有者协作完成：代码主要由 **DeepSeek** 模型
-（以「盐灯 / saltLAMP」的代理身份在 DeepSeek Harness 里工作）生成，复盘台那一轮另由
-**Gemini**（Antigravity 工作流）参与；部分早期工作来自其他代理与原型。要不要做、做成什么样、
-发不发，全部由项目所有者决定。所有提交在本地以 `saltlamp@localhost` 署名，
-所以 GitHub 的贡献者列表只有一个身份——这是本地提交身份的硬限制，不是隐藏作者。
-AI 生成的代码不产生新的版权主体：许可证仍是 **AGPL-3.0-only**，
-版权分别属于上游作者（Amos Blomqvist）与项目所有者各自完成的部分。
-
+代码由 **DeepSeek** 与 **Gemini** 两家 AI 协助编写，做什么、发不发由项目所有者决定；
+AI 不产生新的版权主体，许可证仍是 AGPL-3.0-only。
 
 ---
 
