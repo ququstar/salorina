@@ -195,6 +195,52 @@ function freePort() {
 	});
 }
 
+/** The port the app served on last time (2026-11-30: the origin must be stable).
+ *
+ *  Why this exists: a fresh random port per launch means a fresh ORIGIN per launch,
+ *  and localStorage/sessionStorage are per-origin — so every restart silently wiped
+ *  the organize workbench's stage, the sidebar state, graph filters and more
+ *  (owner report: "关掉软件之后不能切回去第三阶段"). The first launch after this
+ *  change still loses the old origin's storage once; every launch after that keeps it.
+ *
+ *  Fallback is unchanged: if the remembered port is taken (another app, a stale
+ *  socket), we ask the kernel for a free one and remember THAT for next time. */
+function stablePortFile() {
+  return path.join(app.getPath("userData"), "server-port.json");
+}
+function readStablePort() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(stablePortFile(), "utf8"));
+    const port = Number(parsed?.port);
+    return Number.isInteger(port) && port > 1024 && port < 65536 ? port : null;
+  } catch {
+    return null;
+  }
+}
+function writeStablePort(port) {
+  try {
+    fs.mkdirSync(path.dirname(stablePortFile()), { recursive: true });
+    fs.writeFileSync(stablePortFile(), JSON.stringify({ port, at: new Date().toISOString() }));
+  } catch {
+    /* best effort: a lost memory costs one random port, not a failed launch */
+  }
+}
+function portIsFree(port) {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once("error", () => resolve(false));
+    srv.listen(port, "127.0.0.1", () => srv.close(() => resolve(true)));
+  });
+}
+/** Prefer the remembered port so the origin (and its storage) survives restarts. */
+async function stablePort() {
+  const remembered = readStablePort();
+  if (remembered !== null && (await portIsFree(remembered))) return remembered;
+  const fresh = await freePort();
+  writeStablePort(fresh);
+  return fresh;
+}
+
 /** BYOK keys: auth.json in userData, flat {VAR: value} map, 0600 —
  *  SERVER-MANAGED since the auth-keys wave (2026-09-19). This shell no
  *  longer reads or injects it: the child gets LH_AUTH_FILE below and does
@@ -722,7 +768,7 @@ async function main() {
 	// spawn, no packaging, full HMR. The rest of this shell still applies
 	// (guards, menu, single instance).
 	const devUrl = process.env.LH_DEV_URL;
-	const url = devUrl ?? `http://127.0.0.1:${await freePort()}`;
+	const url = devUrl ?? `http://127.0.0.1:${await stablePort()}`;
 	if (!devUrl) {
 		desktopAPISecret = randomBytes(32).toString("hex");
 		const ownedOrigin = new URL(url).origin;
