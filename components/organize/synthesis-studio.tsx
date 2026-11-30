@@ -282,6 +282,58 @@ const followUpInputRef = useRef(followUpInput);
 		setTimeout(() => setCopied(false), 1600);
 	};
 
+	// Paper export (2026-11-30): the four-character buttons beside "导出 .md".
+	// The server builds the print spec and the shell prints it to A4 PDF.
+	const [pdfState, setPdfState] = useState<"idle" | "busy" | "done" | "error">("idle");
+	const [pdfPath, setPdfPath] = useState<string | null>(null);
+	const [pdfMode, setPdfMode] = useState<"one" | "handout">("one");
+	const handleExportPdf = async (mode: "one" | "handout") => {
+		if (pdfState === "busy" || !state.finalDoc.trim()) return;
+		setPdfMode(mode);
+		setPdfState("busy");
+		setPdfPath(null);
+		try {
+			const response = await fetch("/api/exports/paper", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					title: state.exportTitle,
+					markdown: buildExportMarkdown({
+						title: state.exportTitle,
+						finalDoc: state.finalDoc,
+						learnerDraft: state.learnerDraft,
+						selectedMaterials,
+					}),
+					mode,
+				}),
+			});
+			const data = (await response.json()) as { url?: string; error?: string };
+			if (!response.ok || !data.url) throw new Error(data.error ?? "导出失败");
+			const bridge = (window as unknown as {
+				lh?: {
+					exportPaperPdf?: (request: { url: string; filename: string }) => Promise<{ path: string }>;
+					revealExport?: (target: string) => Promise<boolean>;
+				};
+			}).lh;
+			const absolute = new URL(data.url, window.location.origin).toString();
+			if (!bridge?.exportPaperPdf) {
+				// Browser build: no native printer — open the print sheet and let the
+				// browser's own dialog do it (Ctrl+P).
+				window.open(absolute, "_blank");
+				setPdfState("idle");
+				return;
+			}
+			const out = await bridge.exportPaperPdf({
+				url: absolute,
+				filename: (state.exportTitle || "organize-note").replace(/[\\/:*?"<>|]+/g, "-"),
+			});
+			setPdfPath(out.path);
+			setPdfState("done");
+		} catch {
+			setPdfState("error");
+		}
+	};
+
 	const handleDownload = () => {
 		const md = buildExportMarkdown({
 			title: state.exportTitle,
@@ -680,6 +732,31 @@ const followUpInputRef = useRef(followUpInput);
 						<DownloadIcon className="size-3" />
 						{zh ? "导出 .md" : "Export .md"}
 					</button>
+					<button
+						type="button"
+						data-testid="organize-export-pdf-btn"
+						disabled={pdfState === "busy" || !state.finalDoc.trim()}
+						onClick={() => void handleExportPdf("one")}
+						title={zh ? "按当前终稿排成 A4 一页纸（含小标题、要点框），存为 PDF" : "Lay this draft out as a single A4 sheet and save it as PDF"}
+						className="flex cursor-pointer items-center gap-1 rounded-sm border border-border/80 bg-background px-2.5 py-1 font-ui text-xs text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+					>
+						{pdfState === "done" ? <CheckIcon className="size-3 text-primary" /> : <FileDownIcon className="size-3" />}
+						{pdfState === "busy" ? (zh ? "排版中…" : "Laying out…") : pdfState === "error" ? (zh ? "重试 PDF" : "Retry PDF") : zh ? "导出 PDF" : "Export PDF"}
+					</button>
+					{pdfState === "done" && pdfPath ? (
+						<button
+							type="button"
+							data-testid="organize-export-pdf-reveal"
+							onClick={() => {
+								const bridge = (window as unknown as { lh?: { revealExport?: (target: string) => Promise<boolean> } }).lh;
+								void bridge?.revealExport?.(pdfPath);
+							}}
+							title={pdfPath}
+							className="cursor-pointer rounded-sm px-1.5 py-1 font-ui text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						>
+							{zh ? "显示文件" : "Show file"}
+						</button>
+					) : null}
 					<button
 						type="button"
 						data-testid="organize-save-shelf-btn"

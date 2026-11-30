@@ -50,6 +50,9 @@ contextBridge.exposeInMainWorld("lh", {
 	// uploads, copies, or DOM File IPC to main; sandbox/isolation stay on.
 	getPathForFile: (file) => webUtils.getPathForFile(file),
 	chooseAttachmentFolder: () => ipcRenderer.invoke("lh:attachment:pick", "folder"),
+	// Paper export (2026-11-30): print a local app URL to PDF, then reveal it.
+	exportPaperPdf: (request) => ipcRenderer.invoke("lh:export:pdf", request),
+	revealExport: (target) => ipcRenderer.invoke("lh:export:reveal", target),
 	...(process.argv?.includes("--lh-web-subscriptions") ? {
 		subscriptionTransport: "web",
 		openSubscriptionBrowser: (action) => ipcRenderer.invoke("lh:subscriptions:web-browser", action),

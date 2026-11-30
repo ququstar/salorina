@@ -114,3 +114,7 @@ export * from "./courses.ts";
 export * from "./assets.ts";
 export * from "./fence-usage.ts";
 export * from "./palette-model.ts";
+
+// Paper export (2026-11-30): the organize draft's print spec and its HTML.
+export * from "./paper.ts";
+export * from "./paper-html.ts";

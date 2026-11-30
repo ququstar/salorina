@@ -852,6 +852,49 @@ async function main() {
 		BrowserWindow, dialog, trustedAppWindows, origin: new URL(url).origin,
 	}));
 
+	// Paper export (2026-11-30): a hidden window loads the app's print route and
+	// Chromium turns it into a real PDF. The renderer names the URL (same origin)
+	// and gets the written path back; only 127.0.0.1 documents are printable.
+	ipcMain.handle("lh:export:pdf", async (event, request) => {
+		const sender = BrowserWindow.fromWebContents(event.sender);
+		if (!sender || !trustedAppWindows.has(sender)) throw new Error("Untrusted desktop request.");
+		const raw = typeof request?.url === "string" ? request.url : "";
+		let parsed;
+		try { parsed = new URL(raw); } catch { throw new Error("Invalid print URL."); }
+		if (parsed.protocol !== "http:" || parsed.hostname !== "127.0.0.1") throw new Error("Only the local app server can be printed.");
+		const stem = String(request?.filename ?? "paper").replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 80) || "paper";
+		const dir = path.join(app.getPath("userData"), "exports");
+		fs.mkdirSync(dir, { recursive: true });
+		const target = path.join(dir, stem + ".pdf");
+		const printer = new BrowserWindow({
+			show: false,
+			width: 1000,
+			height: 1400,
+			webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+		});
+		try {
+			await printer.loadURL(parsed.toString());
+			await new Promise((resolve) => setTimeout(resolve, 400));
+			const pdf = await printer.webContents.printToPDF({
+				pageSize: "A4",
+				printBackground: true,
+				margins: { marginType: "default" },
+			});
+			fs.writeFileSync(target, pdf);
+			log("exported paper: " + target + " (" + pdf.length + " bytes)");
+			return { path: target, bytes: pdf.length };
+		} finally {
+			if (!printer.isDestroyed()) printer.destroy();
+		}
+	});
+	ipcMain.handle("lh:export:reveal", (event, target) => {
+		const sender = BrowserWindow.fromWebContents(event.sender);
+		if (!sender || !trustedAppWindows.has(sender)) throw new Error("Untrusted desktop request.");
+		if (typeof target !== "string" || !fs.existsSync(target)) throw new Error("No such exported file.");
+		shell.showItemInFolder(target);
+		return true;
+	});
+
 	installMenu();
 
 	// Auto-update (Wave C): wire the updater before the window so the
