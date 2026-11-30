@@ -25,14 +25,24 @@ import type { AssetFormat } from "../../core/assets.ts";
 const MAX_WRITE_BYTES = 2 * 1024 * 1024;
 const MAX_LIST_ENTRIES = 200;
 
+/** The learner's Obsidian inbox (2026-11-30). A path starting with "vault/"
+ *  lands here instead of the session workspace, so "整理完直接进库" does not need
+ *  a second mechanism. The vault stays a plain folder; only this inbox is a write
+ *  target, and the agent never touches the learner's own notes. */
+export function vaultInboxRoot(): string {
+	return process.env.LH_VAULT_INBOX || "D:\\Notes\\_inbox";
+}
+
 export function workspaceRoot(chatId: string): string {
 	return path.join(PATHS.data, "workspaces", chatId);
 }
 
 /** Resolve a tool-supplied relative path inside the chat workspace. */
 function resolveWorkspacePath(chatId: string, requested: string): string {
-	const root = workspaceRoot(chatId);
-	const cleaned = requested.trim().replace(/^[\\/]+/, "");
+	const raw = requested.trim().replace(/^[\\/]+/, "");
+	const inVault = raw.startsWith("vault/") || raw.startsWith("vault\\");
+	const root = inVault ? vaultInboxRoot() : workspaceRoot(chatId);
+	const cleaned = inVault ? raw.slice(6).replace(/^[\\/]+/, "") : raw;
 	if (!cleaned) throw new Error("A file path is required (relative to this session's workspace).");
 	if (path.isAbsolute(cleaned)) throw new Error("Absolute paths are not allowed — use a path relative to the session workspace.");
 	const parts = cleaned.split(/[\\/]+/);
@@ -109,7 +119,7 @@ export function createWriteTools(ctx: {
 	const writeFile: AgentTool<typeof writeInput> = {
 		name: "write_file",
 		label: "write_file",
-		description: `Write a text file into this session's workspace (relative paths only, max ${formatBytes(MAX_WRITE_BYTES)}). An existing file is backed up first. The file also appears on the learner's shelf (right panel) so they can open or save it. Use this to produce/patch a document the learner can keep; never to touch their own folders.`,
+		description: `Write a text file into this session's workspace (relative paths only, max ${formatBytes(MAX_WRITE_BYTES)}). An existing file is backed up first. The file also appears on the learner's shelf (right panel) so they can open or save it. Use this to produce/patch a document the learner can keep; never to touch their own folders. A path starting with \`vault/\` writes into the learner's Obsidian inbox (_inbox) instead — use that when the document should land in their notes library.`,
 		parameters: writeInput,
 		execute: serverExecute("write_file", writeInput, async ({ path: requested, content, title }) => {
 			const bytes = Buffer.byteLength(content, "utf8");

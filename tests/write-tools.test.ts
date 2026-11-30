@@ -63,6 +63,21 @@ describe("workspace write tools", () => {
 		await assert.rejects(() => tools.write_file!.execute("w8", { path: "big.md", content: "x".repeat(2 * 1024 * 1024 + 1) }), /workspace limit/);
 	});
 
+	it("delivers to the Obsidian inbox through the vault/ prefix", async () => {
+		const inbox = fs.mkdtempSync(path.join(os.tmpdir(), "lh-vault-inbox-"));
+		process.env.LH_VAULT_INBOX = inbox;
+		try {
+			const out = textOf(await tools.write_file!.execute("w10", { path: "vault/2026-11-30-salorina-特征值.md", content: "# 投递\n" }));
+			assert.match(out, /Wrote/);
+			const delivered = path.join(inbox, "2026-11-30-salorina-特征值.md");
+			assert.equal(fs.readFileSync(delivered, "utf8"), "# 投递\n");
+			// The escape rules still apply on this second root.
+			await assert.rejects(() => tools.write_file!.execute("w11", { path: "vault/../escape.md", content: "x" }), /\.\./);
+		} finally {
+			delete process.env.LH_VAULT_INBOX;
+		}
+	});
+
 	it("lists what the session wrote", async () => {
 		const out = textOf(await tools.list_files!.execute("w9", {}));
 		assert.match(out, /notes\/outline\.md/);
