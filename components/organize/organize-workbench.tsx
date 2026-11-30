@@ -113,13 +113,19 @@ export function OrganizeWorkbench({
 
 	// The stage must survive a remount: a failed turn (503 models_not_configured),
 	// a reconnect, or a page reload used to drop the learner back to "selecting"
-	// even though handleStartOrganize had already moved on. sessionStorage keeps the
-	// stage per chat, so the spoiler curtain is never silently reopened.
+	// even though handleStartOrganize had already moved on.
+	//
+	// Owner 2026-11-30: it ALSO has to survive CLOSING THE APP. sessionStorage is
+	// per-renderer-session, so quitting Salorina wiped the stage and stage 3
+	// (compare-edit) became unreachable after reopening. localStorage is the
+	// durable store; sessionStorage is still read as a fallback so stages written
+	// by the previous build survive their first reopen.
 	const stageStorageKey = `lh.organize.stage.${chatId}`;
 	const [state, setState] = useState<OrganizeSynthesisState>(() => {
 		const initial = createInitialOrganizeState(sessionTitle?.trim() || (zh ? "知识整理稿" : "Structured Note"));
 		try {
-			const raw = window.sessionStorage.getItem(stageStorageKey);
+			const raw =
+				window.localStorage?.getItem(stageStorageKey) ?? window.sessionStorage?.getItem(stageStorageKey);
 			if (raw) {
 				const saved = JSON.parse(raw) as Partial<OrganizeSynthesisState>;
 				if (saved && (saved.stage === "selecting" || saved.stage === "learner-draft" || saved.stage === "compare-edit")) {
@@ -132,6 +138,11 @@ export function OrganizeWorkbench({
 		return initial;
 	});
 	useEffect(() => {
+		try {
+			window.localStorage.setItem(stageStorageKey, JSON.stringify(state));
+		} catch {
+			// storage unavailable/full: the in-memory stage still drives the UI
+		}
 		try {
 			window.sessionStorage.setItem(stageStorageKey, JSON.stringify(state));
 		} catch {

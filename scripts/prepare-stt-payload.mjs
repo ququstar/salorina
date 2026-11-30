@@ -20,6 +20,17 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
+// 2026-11-30: --skip for a lite installer (no offline dictation). The model weights
+// are ~375 MB of the 572 MB package; without them the app falls back to the
+// configured cloud STT, the same path a user without local models already takes.
+// The stale payload is deleted on purpose — electron-builder's filter would
+// otherwise lift a previous build's copy into resources/stt.
+if (process.argv.includes("--skip")) {
+	const stale = path.join(ROOT, "stt-payload");
+	fs.rmSync(stale, { recursive: true, force: true });
+	console.log("[stt-payload] --skip: 不打包离线语音模型（删除旧 stt-payload；语音走云端 STT）");
+	process.exit(0);
+}
 const PAYLOAD = path.join(ROOT, "stt-payload");
 const SERVER = path.join(ROOT, "src", "stt-bridge", "server.mjs");
 

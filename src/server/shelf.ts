@@ -5,7 +5,7 @@
  * asset store, the course store, and the chat store at the same time, and it
  * lives on the server side of the same seam as buildCourseCatalog.
  */
-import { assetImageBytes, getShelfStats, openAsset, pageAssets } from "../store/assets.ts";
+import { assetImageBytes, createAsset, getShelfStats, openAsset, pageAssets } from "../store/assets.ts";
 import { getCourse } from "../store/courses.ts";
 import { learnerImageFromBytes } from "../agent/tools/learner-image.ts";
 import type { ShelfContext, ShelfSummary } from "../agent/tools/shelf.ts";
@@ -55,4 +55,31 @@ export function buildShelfContext({ chatId, chatStore }: ShelfContextOptions): S
 			};
 		},
 	};
+}
+
+/**
+ * Learner-facing writes (2026-11-30): a file the teacher wrote into the session
+ * workspace becomes a shelf asset, so the learner can open / save-as it without
+ * hunting for a path. This is the composition root — the agent-side tool only
+ * receives the function (architecture: agent never imports the store).
+ */
+export function registerWorkspaceFile(input: {
+	chatId: string;
+	courseId?: string;
+	courseType?: string;
+	file: string;
+	title?: string;
+	content: string;
+	format: "svg" | "mermaid" | "html" | "md" | "png" | "text";
+}): string {
+	const result = createAsset({
+		kind: "note",
+		format: input.format,
+		title: input.title?.trim() || input.file,
+		content: input.content,
+		sourceChatId: input.chatId,
+		...(input.courseId ? { courseId: input.courseId } : {}),
+		...(input.courseType ? { courseType: input.courseType as never } : {}),
+	});
+	return result.ok ? result.asset.id : "shelf skipped";
 }

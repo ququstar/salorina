@@ -25,6 +25,7 @@ import { proberGraphTools } from "./tools/graph.ts";
 import { readTool } from "./tools/read.ts";
 import { buildCourseCatalog, courseHistoryTool, type CourseCatalogContext } from "./tools/course-history.ts";
 import { shelfTool, type ShelfContext } from "./tools/shelf.ts";
+import { createWriteTools } from "./tools/write.ts";
 import { lsTool } from "./tools/ls.ts";
 import { findTool } from "./tools/find.ts";
 import { grepTool } from "./tools/grep.ts";
@@ -398,6 +399,10 @@ export interface TeacherToolContext extends PlanToolContext {
 	/** Job-tool wiring (sub-agent dispatch): the job store + the runner's
 	 *  spawn seam. The composition root injects both. */
 	jobStore: JobStore;
+	/** Shelf port for learner-facing writes (2026-11-30): the composition root
+	 *  registers a written workspace file as an asset. Absent in tests and bare
+	 *  agents — writes still work, the shelf just does not learn about them. */
+	registerWorkspaceFile?: (file: string, title?: string) => string;
 	/** Fire the background runner for a freshly created job. The tool input
 	 *  rides along — the spawn fires mid-stream, before the tool part is
 	 *  persisted to the transcript (a transcript scan would race it). */
@@ -528,6 +533,14 @@ export function createTeacherTools(
 		// made, asked for by question rather than injected as a list. Registered
 		// only when the composition root wired a shelf.
 		...(ctx.shelf ? { shelf: shelfTool(ctx.shelf) } : {}),
+		// Learner-facing writes (2026-11-30): write_file / edit_file / list_files, confined to
+		// data/workspaces/<chatId>/. Added because reading without writing back made
+		// "patch my own document" impossible and every artifact had to ride a chat message.
+		...createWriteTools({
+			chatId: ctx.chatId,
+			...(ctx.courseType ? { courseType: ctx.courseType } : {}),
+			...(ctx.registerWorkspaceFile ? { register: ctx.registerWorkspaceFile } : {}),
+		}),
 		// The learner-image display twin of read (issue #363): teacher
 		// only, always on — it shows the learner their own file.
 		show_image: createShowImageTool(ctx),

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Usage } from "@earendil-works/pi-ai";
 import {
 	createPracticeAgent,
@@ -7,7 +8,7 @@ import {
 	type TeachingAgent,
 } from "../agent/teacher-agent.ts";
 import { buildCourseCatalog } from "../agent/tools/course-history.ts";
-import { buildShelfContext } from "./shelf.ts";
+import { buildShelfContext, registerWorkspaceFile } from "./shelf.ts";
 import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
 import { connectionBackgroundAllowed as subscriptionBackgroundAllowed, connectionScopeCurrent, isSubscriptionProvider } from "../agent/subscription-connections.ts";
 import { nativeSubscriptionError } from "../agent/subscription-stream.ts";
@@ -827,6 +828,18 @@ export async function handleChatInput(
 						// already made, as a lookup. Always wired — an empty shelf
 						// answers honestly, and the tool costs nothing until called.
 						shelf: buildShelfContext({ chatId, chatStore: stores.chatStore }),
+						// Learner-facing writes (2026-11-30): a written workspace file
+						// registers on the shelf through the server-side port.
+						registerWorkspaceFile: (file: string, title?: string) => {
+							try {
+								const content = readFileSync(file, "utf8");
+								const ext = file.toLowerCase().slice(file.lastIndexOf("."));
+								const format = ext === ".svg" ? "svg" : ext === ".html" ? "html" : ext === ".md" ? "md" : ext === ".png" ? "png" : ext === ".mmd" || ext === ".mermaid" ? "mermaid" : "text";
+								return registerWorkspaceFile({ chatId, file: file.replace(/\\/g, "/"), title, content, format, ...(record?.courseId ? { courseId: record.courseId } : {}), ...(record?.courseType ? { courseType: record.courseType } : {}) });
+							} catch {
+								return "shelf skipped";
+							}
+						},
 					},
 					agentOpts,
 				)
