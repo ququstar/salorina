@@ -3,7 +3,7 @@
 import { SESSION_MEMBERSHIP_EVENT } from "@/lib/session-label";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftIcon, SquareIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, CheckIcon, SquareIcon, XIcon } from "lucide-react";
 import { LayoutGroup } from "motion/react";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { finishDictation, isDictationActive, type Dictation } from "@/components/dictation";
@@ -403,8 +403,30 @@ export function OrganizeWorkbench({
 		}
 	}, [dictation, busy]);
 
-	const handleSendCompareFollowUp = useCallback(
-		(followUp: string) => {
+	/** Owner report 2026-11-30: with a final draft on screen there was no "done"
+	 *  marker and no way back into stage 3 except re-writing stage 2 — walking to
+	 *  stage 1 felt like a one-way door ("我回不去了"). Stage switching is now
+	 *  free in both directions: a stage already reached stays reachable, and the
+	 *  draft fields are never touched by navigation (only by their own edits). */
+	const hasFinalDoc = Boolean((state.finalDoc ?? "").trim());
+	const reached = useMemo(
+		() => ({
+			selecting: true,
+			"learner-draft": state.startedAtIndex !== null || state.stage !== "selecting",
+			"compare-edit": state.teacherRevealed || hasFinalDoc,
+		}),
+		[state.startedAtIndex, state.stage, state.teacherRevealed, hasFinalDoc],
+	);
+	const handleSwitchStage = useCallback(
+		(target: OrganizeSynthesisState["stage"]) => {
+			if (!reached[target]) return;
+			if (state.stage === target) return;
+			setState((prev) => (prev.stage === target ? prev : { ...prev, stage: target }));
+		},
+		[reached, state.stage],
+	);
+
+	const handleSendCompareFollowUp = useCallback(		(followUp: string) => {
 			const payload = formatOrganizeComparePayload({
 				learnerDraft: state.learnerDraft,
 				currentFinalDoc: state.finalDoc,
@@ -519,22 +541,54 @@ export function OrganizeWorkbench({
 						)}
 						{steps.map((s) => {
 							const active = state.stage === s.key;
+							const canReach = reached[s.key];
+							const done = s.key === "compare-edit" && hasFinalDoc;
 							return (
-								<span
+								<button
 									key={s.key}
+									type="button"
 									data-stage-pill={s.key}
 									data-active={active ? "true" : "false"}
+									data-reached={canReach ? "true" : "false"}
+									data-done={done ? "true" : "false"}
+									aria-current={active ? "step" : undefined}
+									aria-disabled={!canReach}
+									title={
+										canReach
+											? zh
+												? "切回这个阶段（终稿不会丢）"
+												: "Jump back to this stage — the draft stays"
+											: zh
+												? "还没到过这一阶段"
+												: "Not reached yet"
+									}
+									onClick={() => handleSwitchStage(s.key)}
 									className={cn(
-										"font-ui text-xs transition-colors",
-										active ? "font-medium text-primary" : "text-muted-foreground/70",
+										"flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-ui text-xs transition-colors",
+										active
+											? "border-primary/40 bg-primary/10 font-medium text-primary"
+											: canReach
+												? "border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground"
+												: "cursor-default border-transparent text-muted-foreground/40",
 									)}
 								>
 									{s.label}
-								</span>
+									{done ? <CheckIcon className="size-3" aria-hidden /> : null}
+								</button>
 							);
 						})}
 					</div>
 					<span className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+						{hasFinalDoc && (
+							<span
+								data-testid="organize-final-done"
+								className="flex items-center gap-0.5 rounded-sm border border-primary/40 bg-primary/10 px-1.5 py-0.5 font-ui text-[11px] font-medium text-primary"
+								title={zh ? "终稿已生成；切阶段不会丢掉它" : "Final draft ready; switching stages keeps it"}
+							>
+								<CheckIcon className="size-3" aria-hidden />
+								{zh ? "终稿已出" : "Draft ready"}
+							</span>
+						)}
 						{compacting ? (
 							<>
 								<BrailleSpinner label={zh ? "正在压缩上下文…" : "Compacting context…"} />
@@ -598,6 +652,20 @@ export function OrganizeWorkbench({
 								</button>
 							)}
 						</div>
+					</div>
+				)}
+
+				{state.stage === "selecting" && hasFinalDoc && (
+					<div
+						data-testid="organize-restart-warning"
+						className="mx-4 mt-2 flex shrink-0 items-start gap-1.5 rounded-sm border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 font-ui text-[11px] text-muted-foreground"
+					>
+						<CheckIcon className="mt-0.5 size-3 shrink-0 text-amber-500" aria-hidden />
+						<span>
+							{zh
+								? "这一课已经有终稿了。重新「发起整理」会新建一版并覆盖它——想留着，先点上面的「3 对照导出」回去导出，再回来重开。"
+								: "A final draft already exists. Starting again creates a new version and replaces it — jump to 3 Compare & Export to save it first."}
+						</span>
 					</div>
 				)}
 

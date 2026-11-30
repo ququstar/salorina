@@ -117,6 +117,29 @@ const nextConfig: NextConfig = {
 			"node_modules/gcp-metadata/**/*",
 			"node_modules/json-bigint/**/*",
 			"node_modules/bignumber.js/**/*",
+			// 2026-11-30: office → text conversion (src/agent/convert). The tracer
+			// dropped mammoth and xlsx entirely from the standalone payload (their
+			// CJS require chains are invisible to it), so a packaged app could read
+			// .docx in dev and fail in the installer. adm-zip came through, the two
+			// others did not — include the trees plus their dependency closure.
+			"node_modules/mammoth/**/*",
+			"node_modules/xlsx/**/*",
+			"node_modules/adm-zip/**/*",
+			"node_modules/jszip/**/*",
+			"node_modules/underscore/**/*",
+			"node_modules/xmlbuilder/**/*",
+			"node_modules/dingbat-to-unicode/**/*",
+			"node_modules/@xmldom/**/*",
+			"node_modules/base64-js/**/*",
+			"node_modules/lop/**/*",
+			"node_modules/argparse/**/*",
+			"node_modules/adler-32/**/*",
+			"node_modules/cfb/**/*",
+			"node_modules/codepage/**/*",
+			"node_modules/crc-32/**/*",
+			"node_modules/ssf/**/*",
+			"node_modules/wmf/**/*",
+			"node_modules/word/**/*",
 		],
 	},
 	// Framework-free core lives in src/ (plain TS, imported by routes and CLI alike).

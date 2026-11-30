@@ -1799,3 +1799,102 @@ it("reports the two turns it presents on the desk (so the chat can fold the dupl
 	const reported = seen.filter((ids) => ids.length > 0).at(-1) ?? [];
 	assert.deepEqual([...reported], ["m1", "m2"], "the first draft and the latest refinement are the desk's turns");
 });
+describe("Organize stage switching (owner report 2026-11-30)", () => {
+	// "第三阶段没有结束标识，而且终稿都出来了，要是不小心点到退回第一阶段的话就炸缸了，我回不去了"
+	// Free bidirectional switching + a visible terminal marker + a warning before a
+	// restart can overwrite an existing final draft.
+	const storage = new Map<string, string>();
+
+	/** setupDom installs globals; the workbench reads window.localStorage at mount,
+	 *  so the seed has to land between those two moments. */
+	async function renderWithStage(chatId: string, state: unknown) {
+		const { root } = await setupDom();
+		Object.defineProperty(window, "localStorage", {
+			configurable: true,
+			value: {
+				getItem: (k: string) => storage.get(k) ?? null,
+				setItem: (k: string, v: string) => void storage.set(k, v),
+				removeItem: (k: string) => void storage.delete(k),
+				clear: () => storage.clear(),
+				key: () => null,
+				get length() { return storage.size; },
+			},
+		});
+		storage.set(`lh.organize.stage.${chatId}`, JSON.stringify(state));
+		await act(async () => {
+			root.render(
+				<InteractionLayersProvider>
+					<OrganizeWorkbench
+						chatId={chatId}
+						courseId="course-1"
+						sessionTitle="整理测试"
+						messages={[]}
+						busy={false}
+						onSendText={() => {}}
+						dictation={makeFakeDictation().controller}
+					/>
+				</InteractionLayersProvider>,
+			);
+			await new Promise((r) => setTimeout(r, 10));
+		});
+		return root;
+	}
+
+	it("keeps an unreached stage closed", async () => {
+		await renderWithStage("org-stage-closed", {
+			...createInitialOrganizeState("整理测试"),
+			stage: "learner-draft",
+			startedAtIndex: 0,
+		});
+		assert.equal(
+			document.querySelector<HTMLElement>('[data-stage-pill="compare-edit"]')!.getAttribute("aria-disabled"),
+			"true",
+			"stage 3 stays closed before the comparison is unlocked",
+		);
+		assert.equal(
+			document.querySelector<HTMLElement>('[data-stage-pill="selecting"]')!.getAttribute("aria-disabled"),
+			"false",
+			"stage 1 is always reachable",
+		);
+	});
+
+	it("marks the final draft done and keeps it across stage hops", async () => {
+		const finalText = "终稿：特征值与特征向量，边界说明见下";
+		await renderWithStage("org-stage-done", {
+			...createInitialOrganizeState("整理测试"),
+			stage: "compare-edit",
+			startedAtIndex: 0,
+			learnerDraft: "我的脉络：先特征值，再特征向量",
+			teacherRevealed: true,
+			finalDoc: finalText,
+		});
+
+		assert.ok(document.querySelector('[data-testid="organize-final-done"]'), "terminal marker is visible");
+		assert.equal(
+			document.querySelector<HTMLElement>('[data-stage-pill="compare-edit"]')!.getAttribute("data-done"),
+			"true",
+			"the stage-3 pill carries the done mark",
+		);
+
+		await act(async () => {
+			document.querySelector<HTMLButtonElement>('[data-stage-pill="selecting"]')!.click();
+			await new Promise((r) => setTimeout(r, 10));
+		});
+		assert.ok(document.querySelector('[data-testid="organize-material-stage"]'), "back in stage 1");
+		assert.ok(document.querySelector('[data-testid="organize-final-done"]'), "the marker survives the trip back");
+		assert.ok(
+			document.querySelector('[data-testid="organize-restart-warning"]'),
+			"stage 1 warns that a restart replaces the final draft",
+		);
+
+		await act(async () => {
+			document.querySelector<HTMLButtonElement>('[data-stage-pill="compare-edit"]')!.click();
+			await new Promise((r) => setTimeout(r, 10));
+		});
+		assert.equal(
+			document.querySelector<HTMLTextAreaElement>('[data-testid="organize-final-editor"]')!.value,
+			finalText,
+			"the final draft is intact after a round trip",
+		);
+	});
+});
