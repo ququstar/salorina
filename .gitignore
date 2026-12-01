@@ -33,3 +33,6 @@ xai-credentials.json*
 # Offline dictation payload (built by scripts/prepare-stt-payload.mjs):
 # 182 MB of deps + model, regenerated from the model source — never commit it.
 stt-payload/
+# 插件类型包（生成物，由 npm run sdk 产出）
+plugins/*/.sdk/
+
